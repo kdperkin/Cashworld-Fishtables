@@ -87,7 +87,8 @@ namespace FishShooter.Gameplay
         {
             var b = Instance;
             if (b._subRoutine != null) b.StopCoroutine(b._subRoutine);
-            string txt = string.IsNullOrEmpty(label) ? $"WIN {amount:N0}" : $"{label}  WIN {amount:N0}";
+            string money = FishShooter.Gameplay.GalaxyRaidRules.Money(amount);
+            string txt = string.IsNullOrEmpty(label) ? $"WIN {money}" : $"{label}  WIN {money}";
             b._subRoutine = b.StartCoroutine(b.Pop(b._sub, txt, color, duration));
         }
 

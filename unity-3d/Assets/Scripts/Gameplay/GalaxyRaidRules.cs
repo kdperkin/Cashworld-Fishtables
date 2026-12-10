@@ -16,12 +16,25 @@ namespace FishShooter.Gameplay
     /// </summary>
     public static class GalaxyRaidRules
     {
+        // ---------- Money ----------
+        // All money is stored in cents (long / int) so there are no rounding errors.
+        // $1.00 of balance pays $1.00 of reward. A win = bet x pay-table multiplier.
+        public const long MaxPayoutPerCatchCents = 50000;  // $500 cap on any single catch; higher wins go to server review
+
+        /// <summary>Formats cents as dollars, e.g. 1240 -> "$12.40".</summary>
+        public static string Money(long cents)
+        {
+            string sign = cents < 0 ? "-" : "";
+            long abs = System.Math.Abs(cents);
+            return $"{sign}${abs / 100:N0}.{abs % 100:00}";
+        }
+
         // ---------- Operator settings ----------
         public static OddsLevel Odds = OddsLevel.Low;  // manual default: LOW
         public static int ChanceLevel = 4;             // 1..26, higher = harder (manual default 4)
-        public static int MinBet = 1;                  // manual default 1
-        public static int MaxBet = 1000;               // manual default 1000
-        public static readonly int[] BetLadder = { 1, 2, 5, 10, 20, 30, 50, 100, 150, 200, 300, 500, 1000 };
+        public static int MinBet = 10;                 // cents: $0.10
+        public static int MaxBet = 10000;              // cents: $100.00
+        public static readonly int[] BetLadder = { 10, 20, 50, 100, 200, 300, 500, 1000, 1500, 2000, 3000, 5000, 10000 }; // $0.10 ... $100
 
         /// <summary>Return-to-player from the chance level: level 1 = 98.5%, each level takes 0.5% off (level 4 = 97%).</summary>
         public static float Rtp => Mathf.Clamp(0.985f - (Mathf.Clamp(ChanceLevel, 1, 26) - 1) * 0.005f, 0.80f, 0.99f);

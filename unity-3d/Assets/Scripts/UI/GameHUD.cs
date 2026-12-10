@@ -59,7 +59,7 @@ namespace FishShooter.UI
         {
             if (coinsText != null)
             {
-                coinsText.text = $"POINTS  {coins:N0}";
+                coinsText.text = $"BALANCE  {GalaxyRaidRules.Money(coins)}";
             }
         }
 
@@ -67,7 +67,7 @@ namespace FishShooter.UI
         {
             if (betText != null)
             {
-                betText.text = $"BET  {bet:N0}";
+                betText.text = $"BET  {GalaxyRaidRules.Money(bet)}";
             }
         }
 

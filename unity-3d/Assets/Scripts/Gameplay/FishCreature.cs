@@ -134,7 +134,14 @@ namespace FishShooter.Gameplay
                 SpecialAttacks.AwakenAttack(transform.position, SpeciesName, awaken);
             }
 
+            // bet is in cents, so win is in cents: $2.00 bet x 20 = $40.00
             long win = (long)points * Mathf.Max(1, bet) * Mathf.Max(1, multiplier) * awaken;
+            if (win > GalaxyRaidRules.MaxPayoutPerCatchCents)
+            {
+                // Over the cap: pay the cap and flag the rest for server review
+                Debug.LogWarning($"[GalaxyRaid] {SpeciesName} win {GalaxyRaidRules.Money(win)} is over the {GalaxyRaidRules.Money(GalaxyRaidRules.MaxPayoutPerCatchCents)} cap. Flagged for review.");
+                win = GalaxyRaidRules.MaxPayoutPerCatchCents;
+            }
             if (win > 0) GameManager.Instance?.AddWinnings(win, this);
             if (IsBoss || win >= (long)bet * 50) SoundManager.Instance?.PlayCatch(true);
             else if (win > 0) SoundManager.Instance?.PlayCatch(false);
@@ -143,7 +150,7 @@ namespace FishShooter.Gameplay
             Vector3 pos = transform.position + Vector3.up * 0.6f;
             if (win > 0)
             {
-                string label = IsBoss ? $"{SpeciesName}\n+{win:N0}" : $"+{win:N0}";
+                string label = IsBoss ? $"{SpeciesName}\n+{GalaxyRaidRules.Money(win)}" : $"+{GalaxyRaidRules.Money(win)}";
                 FloatingText.Spawn(pos, label, Color.Lerp(RewardColor, new Color(1f, 0.85f, 0.2f), 0.6f), IsBoss ? 12f : 8f);
                 GalaxyFx.CoinBurst(transform.position, Mathf.Clamp(points / 3 + 3, 3, 30));
                 if (IsBoss) RaidBanner.ShowWin(SpeciesName.ToUpper(), win, new Color(1f, 0.82f, 0.2f));

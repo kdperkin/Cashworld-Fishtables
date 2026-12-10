@@ -16,15 +16,15 @@ namespace FishShooter.Gameplay
         /// <summary>True while a full-screen feature (like the roulette) needs the player's tap.</summary>
         public static bool InputBlocked { get; set; }
 
-        [Header("Points (local test balance)")]
+        [Header("Balance in cents (local test balance $50.00)")]
         [SerializeField] private long coins = 5000;
-        [SerializeField] private int currentBetIndex = 4;
+        [SerializeField] private int currentBetIndex = 4;   // $2.00 on the ladder
 
-        [Header("Operator settings")]
+        [Header("Operator settings (cents)")]
         [SerializeField] private OddsLevel oddsLevel = OddsLevel.Low;
         [Range(1, 26)] [SerializeField] private int chanceLevel = 4;
-        [SerializeField] private int minBet = 1;
-        [SerializeField] private int maxBet = 1000;
+        [SerializeField] private int minBet = 10;     // $0.10
+        [SerializeField] private int maxBet = 10000;  // $100.00
 
         [Header("Stats")]
         [SerializeField] private long totalFishCaught;
@@ -38,7 +38,10 @@ namespace FishShooter.Gameplay
         public event Action<int, float> OnComboChanged; // kept for the HUD; Galaxy Raid has no combo bonus
         public event Action<FishCreature, long> OnFishCaught;
 
-        public long Coins => coins;
+        /// <summary>Balance in cents. $1.00 = 100.</summary>
+        public long BalanceCents => coins;
+        public long Coins => coins; // same value; kept for older callers
+        public string BalanceText => GalaxyRaidRules.Money(coins);
         public int CurrentBet => _bets[Mathf.Clamp(currentBetIndex, 0, _bets.Length - 1)];
         public int Combo => 0;
         public long TotalWon => totalCoinsWon;

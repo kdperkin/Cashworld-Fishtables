@@ -74,7 +74,7 @@ namespace FishShooter.Gameplay
             {
                 _left -= Time.deltaTime;
                 string mult = mode == Mode.SolarStorm ? $"   x{_mult}" : "";
-                RaidBanner.SetTimer($"{title}  {Mathf.CeilToInt(_left)}s  FREE SHOTS{mult}   {_won:N0}", color);
+                RaidBanner.SetTimer($"{title}  {Mathf.CeilToInt(_left)}s  FREE SHOTS{mult}   {GalaxyRaidRules.Money(_won)}", color);
                 yield return null;
             }
 
