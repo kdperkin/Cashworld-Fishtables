@@ -56,13 +56,16 @@ namespace FishShooter.Gameplay
 
         // ---------------- Capture helpers ----------------
 
+        /// <summary>Distances are measured on screen (x/y), so characters swimming nearer or farther still count.</summary>
+        private static Vector2 Flat(Vector3 v) => new Vector2(v.x, v.y);
+
         private static long CaptureIn(Vector3 center, float radius, int bet, float pNormal, float pBoss, HashSet<FishCreature> skip = null, int multiplier = 1)
         {
             long total = 0;
             foreach (var f in GalaxyFx.AliveOnScreen())
             {
                 if (skip != null && skip.Contains(f)) continue;
-                if ((f.transform.position - center).sqrMagnitude > radius * radius) continue;
+                if (Flat(f.transform.position - center).sqrMagnitude > radius * radius) continue;
                 skip?.Add(f);
                 if (Random.value < (f.IsBoss ? pBoss : pNormal)) total += f.Capture(bet, CaptureSource.Effect, multiplier);
             }
@@ -142,10 +145,10 @@ namespace FishShooter.Gameplay
             long total = 0;
             foreach (var f in GalaxyFx.AliveOnScreen())
             {
-                Vector3 p = f.transform.position;
-                float along = Vector3.Dot(p - from, dir);
+                Vector2 p = Flat(f.transform.position), o = Flat(from), d2 = Flat(dir).normalized;
+                float along = Vector2.Dot(p - o, d2);
                 if (along < 0f) continue;
-                float off = (p - (from + dir * along)).magnitude;
+                float off = (p - (o + d2 * along)).magnitude;
                 if (off > 2.2f + f.Radius * 0.5f) continue;
                 if (Random.value < (f.IsBoss ? 0.15f : 0.8f)) total += f.Capture(bet, CaptureSource.Effect);
             }
@@ -189,7 +192,7 @@ namespace FishShooter.Gameplay
                 foreach (var f in GalaxyFx.AliveOnScreen())
                 {
                     if (touched.Contains(f)) continue;
-                    if ((f.transform.position - drill.transform.position).sqrMagnitude > Mathf.Pow(1.6f + f.Radius * 0.6f, 2)) continue;
+                    if (Flat(f.transform.position - drill.transform.position).sqrMagnitude > Mathf.Pow(1.6f + f.Radius * 0.6f, 2)) continue;
                     touched.Add(f);
                     if (Random.value < (f.IsBoss ? 0.12f : 0.55f)) total += f.Capture(bet, CaptureSource.Effect);
                 }

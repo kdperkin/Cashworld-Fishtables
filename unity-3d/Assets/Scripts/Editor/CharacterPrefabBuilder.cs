@@ -67,7 +67,11 @@ namespace FishShooter.EditorTools
                 body.transform.localRotation = model.transform.localRotation;
                 body.transform.localScale = model.transform.localScale;
 
-                foreach (var r in body.GetComponentsInChildren<Renderer>()) r.sharedMaterial = mat;
+                foreach (var r in body.GetComponentsInChildren<Renderer>())
+                {
+                    r.sharedMaterial = mat;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
                 foreach (var col in body.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(col);
 
                 Bounds b = RendererBounds(body);
@@ -77,6 +81,7 @@ namespace FishShooter.EditorTools
                 body.transform.localPosition -= pivot.transform.InverseTransformVector(b.center - root.transform.position);
 
                 pivot.transform.localRotation = Quaternion.Euler(0f, src.Yaw, 0f);
+                ApplySwim(mat, c, src, body);
 
                 var sphere = root.AddComponent<SphereCollider>();
                 sphere.radius = c.Size * 0.42f;
@@ -124,10 +129,10 @@ namespace FishShooter.EditorTools
             var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
             if (mat == null)
             {
-                Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-                mat = new Material(lit);
+                mat = new Material(SwimShader());
                 AssetDatabase.CreateAsset(mat, matPath);
             }
+            if (mat.shader != SwimShader()) mat.shader = SwimShader();
 
             string folder = Path.GetDirectoryName(src.Model).Replace("\\", "/");
             foreach (string f in Directory.GetFiles(folder, "*.png"))
@@ -148,6 +153,57 @@ namespace FishShooter.EditorTools
             mat.SetFloat("_Smoothness", 0.55f);
             EditorUtility.SetDirty(mat);
             return mat;
+        }
+
+        private static Shader SwimShader() => Shader.Find("CashWorld/SwimLit") ?? Shader.Find("Universal Render Pipeline/Lit");
+
+        /// <summary>
+        /// Tells the swim shader which way the model faces (in the mesh's own space) and how long and wide it is,
+        /// so the body wave starts at the tail and the head stays steady.
+        /// </summary>
+        private static void ApplySwim(Material mat, CharacterDef c, CharacterDef src, GameObject body)
+        {
+            var mf = body.GetComponentInChildren<MeshFilter>();
+            if (mf == null || mf.sharedMesh == null) return;
+            Transform t = mf.transform;
+            Vector3 fwd = t.InverseTransformDirection(Vector3.forward).normalized;
+            Vector3 up = t.InverseTransformDirection(Vector3.up).normalized;
+            Vector3 side = t.InverseTransformDirection(Vector3.right).normalized;
+
+            Bounds mb = mf.sharedMesh.bounds;
+            float fMin = float.MaxValue, fMax = float.MinValue, uMin = float.MaxValue, uMax = float.MinValue, half = 0f;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 corner = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                float f = Vector3.Dot(corner, fwd), u = Vector3.Dot(corner, up), sd = Mathf.Abs(Vector3.Dot(corner, side));
+                fMin = Mathf.Min(fMin, f); fMax = Mathf.Max(fMax, f);
+                uMin = Mathf.Min(uMin, u); uMax = Mathf.Max(uMax, u);
+                half = Mathf.Max(half, sd);
+            }
+
+            float amp = 0.09f, freq = 7f, waves = 0.8f;
+            switch (src.Motion)
+            {
+                case SwimStyle.Whale:   amp = 0.05f; freq = 3.0f; waves = 0.5f; break;
+                case SwimStyle.Ray:     amp = 0.10f; freq = 3.2f; waves = 0.5f; break;
+                case SwimStyle.Jelly:   amp = 0.07f; freq = 2.6f; waves = 0.5f; break;
+                case SwimStyle.Serpent: amp = 0.07f; freq = 3.0f; waves = 1.3f; break;
+                case SwimStyle.Rigid:   amp = 0f;    freq = 0f;   waves = 0f;   break;
+            }
+            if (c.IsBoss) freq *= 0.8f; // big characters move slower and heavier
+
+            mat.SetVector("_SwimFwd", fwd);
+            mat.SetVector("_SwimUp", up);
+            mat.SetVector("_SwimSide", side);
+            mat.SetVector("_SwimRange", new Vector4(fMin, fMax, uMin, uMax));
+            mat.SetFloat("_SwimWidth", Mathf.Max(half, 1e-5f));
+            mat.SetFloat("_SwimStyle", (float)src.Motion);
+            mat.SetFloat("_SwimAmp", amp);
+            mat.SetFloat("_SwimFreq", freq);
+            mat.SetFloat("_SwimWaves", waves);
+            var rim = c.Glow; rim.a = c.IsBoss ? 0.9f : 0.6f;
+            mat.SetColor("_RimColor", rim);
+            EditorUtility.SetDirty(mat);
         }
 
         private static void FixNormalMap(string path)

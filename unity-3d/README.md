@@ -14,3 +14,8 @@ This folder holds its C# scripts. Art (the Meshy character models in `Assets/cha
 See [GALAXY_RAID_DESIGN.md](GALAXY_RAID_DESIGN.md).
 
 Change values in `Assets/Scripts/Gameplay/GalaxyRaidPaytable.cs`, then in Unity choose **CashWorld > Rebuild Character Prefabs**.
+
+## Swimming motion (3D feel)
+- `Assets/Shaders/SwimLit.shader` bends the static Meshy models on the GPU: tail-driven waves (fish), up-down strokes (whales/orca), wing flaps (ray/turtle), bell pulses (jellies), S-waves (dragons). Each character's style is `Motion = SwimStyle.…` in `GalaxyRaidPaytable.cs`.
+- `FishPathMovement.cs` swims along smooth curves, banks into turns, angles toward the camera, surges and glides, and drifts in depth.
+- The project must use the **3D Universal Renderer** (`Assets/Settings/Renderer3D_GalaxyRaid.asset`), not the 2D renderer, and the editor quality level should be High.

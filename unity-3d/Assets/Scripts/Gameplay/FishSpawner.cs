@@ -48,8 +48,8 @@ namespace FishShooter.Gameplay
         [SerializeField] private float xMax = 22f;
         [SerializeField] private float yMin = -5f;
         [SerializeField] private float yMax = 10f;
-        [SerializeField] private float zMin = -1.5f;
-        [SerializeField] private float zMax = 1.5f;
+        [SerializeField] private float zMin = -3f;
+        [SerializeField] private float zMax = 7f;
 
         private readonly List<(SpawnEntry entry, CharacterDef def)> _pool = new List<(SpawnEntry, CharacterDef)>();
 
@@ -164,7 +164,9 @@ namespace FishShooter.Gameplay
             bool big = d.IsBoss || d.Tier == CharacterTier.Large;
             float pad = big ? 8f : 4f;
             int style = big ? Random.Range(0, 2) : Random.Range(0, 3);
-            float z = Random.Range(zMin, zMax);
+            // Start and end at different depths so characters drift toward and away from the camera
+            float z0 = Random.Range(zMin, zMax), z1 = Random.Range(zMin, zMax);
+            if (big) { z0 = Mathf.Max(z0, 0f); z1 = Mathf.Max(z1, 0f); } // bosses stay back so they don't fill the screen
             float startX, endX, startY, endY, midY1, midY2;
 
             if (style == 0 || style == 1)
@@ -192,13 +194,14 @@ namespace FishShooter.Gameplay
             midY1 = Mathf.Clamp(midY1, yMin - 1f, yMax + 2f);
             midY2 = Mathf.Clamp(midY2, yMin - 1f, yMax + 2f);
 
+            float zMid = (z0 + z1) * 0.5f + Random.Range(-1.5f, 1.5f);
             return new[]
             {
-                new Vector3(startX, startY, z),
-                new Vector3(Mathf.Lerp(startX, endX, 0.25f), midY1, z),
-                new Vector3(Mathf.Lerp(startX, endX, 0.50f), (midY1 + midY2) * 0.5f, z),
-                new Vector3(Mathf.Lerp(startX, endX, 0.75f), midY2, z),
-                new Vector3(endX, endY, z),
+                new Vector3(startX, startY, z0),
+                new Vector3(Mathf.Lerp(startX, endX, 0.25f), midY1, Mathf.Lerp(z0, zMid, 0.5f)),
+                new Vector3(Mathf.Lerp(startX, endX, 0.50f), (midY1 + midY2) * 0.5f, zMid),
+                new Vector3(Mathf.Lerp(startX, endX, 0.75f), midY2, Mathf.Lerp(zMid, z1, 0.5f)),
+                new Vector3(endX, endY, z1),
             };
         }
 

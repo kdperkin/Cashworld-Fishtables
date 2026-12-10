@@ -31,7 +31,7 @@ namespace FishShooter.Gameplay
             b.transform.SetParent(transform, false);
             b.AddComponent<MeshFilter>().sharedMesh = GalaxyFx.SphereMesh;
             var r = b.AddComponent<MeshRenderer>();
-            _bubbleMat = GalaxyFx.GlowMaterial(c, 2.2f, 0.28f);
+            _bubbleMat = GalaxyFx.GlowMaterial(c, 1.4f, 0.14f);
             r.sharedMaterial = _bubbleMat;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             _bubble = b.transform;

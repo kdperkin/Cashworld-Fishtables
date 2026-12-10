@@ -2,69 +2,176 @@ using UnityEngine;
 
 namespace FishShooter.Gameplay
 {
+    /// <summary>
+    /// Moves a character along a smooth curved path (Catmull-Rom spline) through the galaxy, with natural motion:
+    ///  - fish surge and glide, jellies pulse forward in time with their bell, bosses cruise steadily
+    ///  - characters bank into turns and angle slightly toward the camera so their 3D shape shows
+    ///  - paths drift nearer and farther from the camera for depth
+    ///  - rigid characters (starfish, astronaut, ships) tumble and bob gently
+    /// The body bending itself is done by the CashWorld/SwimLit shader; this script gives each character its own swim phase.
+    /// </summary>
     public class FishPathMovement : MonoBehaviour
     {
         [Header("Movement")]
         [SerializeField] private float speed = 3.5f;
-        [SerializeField] private float turnSpeed = 4.5f;
-        [SerializeField] private float wobbleFrequency = 4.0f;
-        [SerializeField] private float wobbleAmplitude = 0.35f;
+        [SerializeField] private float turnSpeed = 6f;
+        [Tooltip("How much characters angle toward the camera (0 = pure side view).")]
+        [SerializeField] private float faceCamera = 0.32f;
+        [SerializeField] private float maxBank = 28f;
 
-        private Vector3[] _waypoints;
-        private int _currentWaypointIndex = 0;
-        private float _timeOffset;
-        private bool _initialized = false;
+        private Vector3[] _pts;          // padded control points
+        private int _segments;
+        private float _u;                // 0 .. _segments
+        private bool _initialized;
+        private float _phase;
+        private float _bank;
+        private Vector3 _prevTangent;
+        private SwimStyle _style = SwimStyle.Fish;
+        private float _swimFreq = 7f;
+        private bool _boss;
+        private Vector3 _bobOffset;
 
-        public void InitializePath(Vector3[] waypoints, float moveSpeed, float turnSpd = 4.5f)
+        public void InitializePath(Vector3[] waypoints, float moveSpeed, float turnSpd = 6f)
         {
-            _waypoints = waypoints;
-            _currentWaypointIndex = 0;
+            if (waypoints == null || waypoints.Length < 2) return;
+            int n = waypoints.Length;
+            _pts = new Vector3[n + 2];
+            _pts[0] = waypoints[0] * 2f - waypoints[1];
+            for (int i = 0; i < n; i++) _pts[i + 1] = waypoints[i];
+            _pts[n + 1] = waypoints[n - 1] * 2f - waypoints[n - 2];
+            _segments = n - 1;
+            _u = 0f;
             speed = moveSpeed;
             turnSpeed = turnSpd;
-            _timeOffset = Random.Range(0f, 100f);
-            _initialized = true;
+            _phase = Random.Range(0f, 100f);
 
-            if (waypoints != null && waypoints.Length > 0)
+            var creature = GetComponent<FishCreature>();
+            var src = creature != null ? GalaxyRaidPaytable.ModelSource(creature.Def) : null;
+            if (src != null) _style = src.Motion;
+            _boss = creature != null && creature.IsBoss;
+
+            // Give every character its own swim rhythm in the shader
+            var block = new MaterialPropertyBlock();
+            foreach (var r in GetComponentsInChildren<Renderer>())
             {
-                transform.position = waypoints[0];
+                if (r.sharedMaterial != null && r.sharedMaterial.HasProperty("_SwimFreq")) _swimFreq = r.sharedMaterial.GetFloat("_SwimFreq");
+                r.GetPropertyBlock(block);
+                block.SetFloat("_SwimPhase", _phase);
+                r.SetPropertyBlock(block);
             }
+
+            transform.position = waypoints[0];
+            _prevTangent = Derivative(0f).normalized;
+            transform.rotation = TargetRotation(_prevTangent, 0f);
+            _initialized = true;
         }
 
         private void Update()
         {
-            if (!_initialized || _waypoints == null || _waypoints.Length == 0) return;
+            if (!_initialized) return;
+            float dt = Time.deltaTime;
+            if (dt <= 0f) return;
 
-            Vector3 targetPoint = _waypoints[_currentWaypointIndex];
-            Vector3 toTarget = targetPoint - transform.position;
-
-            if (toTarget.sqrMagnitude < 0.8f)
+            // ---- speed rhythm ----
+            float t = Time.time;
+            float rhythm;
+            switch (_style)
             {
-                _currentWaypointIndex++;
-                if (_currentWaypointIndex >= _waypoints.Length)
-                {
-                    // Finished crossing the screen
-                    Destroy(gameObject);
-                    return;
-                }
-                targetPoint = _waypoints[_currentWaypointIndex];
-                toTarget = targetPoint - transform.position;
+                case SwimStyle.Jelly:  rhythm = 0.45f + 1.1f * Mathf.Max(0f, Mathf.Sin(t * _swimFreq + _phase)); break; // pushes on each pulse
+                case SwimStyle.Fish:   rhythm = 1f + 0.3f * Mathf.Sin(t * 1.6f + _phase) + 0.15f * Mathf.Sin(t * 3.7f + _phase * 2f); break; // surge and glide
+                case SwimStyle.Ray:    rhythm = 1f + 0.25f * Mathf.Sin(t * _swimFreq + _phase - 0.8f); break; // each flap pushes
+                case SwimStyle.Whale:  rhythm = 1f + 0.12f * Mathf.Sin(t * _swimFreq + _phase - 0.6f); break;
+                default:               rhythm = 1f + 0.08f * Mathf.Sin(t * 0.9f + _phase); break;
+            }
+            float dist = speed * Mathf.Max(0.2f, rhythm) * dt;
+
+            // ---- advance along the curve at constant world speed ----
+            float dLen = Mathf.Max(0.01f, Derivative(_u).magnitude);
+            _u += dist / dLen;
+            if (_u >= _segments)
+            {
+                Destroy(gameObject);
+                return;
             }
 
-            Vector3 moveDir = toTarget.normalized;
-            if (moveDir.sqrMagnitude > 0.001f)
-            {
-                // Align creature facing along movement vector
-                Quaternion targetRot = Quaternion.LookRotation(moveDir, Vector3.up);
-                
-                // Add swimming fish wobble (tail/body sway)
-                float wobble = Mathf.Sin((Time.time + _timeOffset) * wobbleFrequency) * wobbleAmplitude;
-                Quaternion wobbleRot = Quaternion.Euler(0f, wobble * 18f, wobble * 6f);
-                
-                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot * wobbleRot, Time.deltaTime * turnSpeed);
-            }
+            Vector3 pos = Point(_u);
+            Vector3 tangent = Derivative(_u).normalized;
 
-            transform.position += transform.forward * (speed * Time.deltaTime);
+            // ---- rigid characters bob and tumble ----
+            if (_style == SwimStyle.Rigid)
+            {
+                _bobOffset = new Vector3(0f, Mathf.Sin(t * 1.3f + _phase) * 0.35f, Mathf.Sin(t * 0.7f + _phase) * 0.4f);
+                pos += _bobOffset;
+            }
+            transform.position = pos;
+
+            // ---- bank into turns ----
+            float turnRate = Vector3.SignedAngle(_prevTangent, tangent, Vector3.forward) / dt; // deg/sec in screen plane
+            _prevTangent = tangent;
+            float targetBank = Mathf.Clamp(-turnRate * 0.35f, -maxBank, maxBank);
+            _bank = Mathf.Lerp(_bank, targetBank, dt * 3f);
+
+            transform.rotation = Quaternion.Slerp(transform.rotation, TargetRotation(tangent, _bank), dt * turnSpeed);
+        }
+
+        private Quaternion TargetRotation(Vector3 tangent, float bank)
+        {
+            Vector3 look = tangent;
+            var cam = Camera.main;
+            if (cam != null)
+            {
+                // angle slightly toward the viewer so the 3D body shows instead of a flat side profile
+                Vector3 toCam = (cam.transform.position - transform.position);
+                toCam.y = 0f;
+                if (toCam.sqrMagnitude > 0.001f) look = (tangent + toCam.normalized * faceCamera).normalized;
+            }
+            Quaternion rot = Quaternion.LookRotation(look, Vector3.up) * Quaternion.Euler(0f, 0f, bank);
+
+            float t = Time.time;
+            switch (_style)
+            {
+                case SwimStyle.Rigid:
+                    rot *= Quaternion.Euler(Mathf.Sin(t * 0.8f + _phase) * 10f, Mathf.Sin(t * 0.6f + _phase) * 15f, Mathf.Sin(t * 1.1f + _phase) * 14f);
+                    break;
+                case SwimStyle.Fish:
+                    // whole-body sway that goes with the tail beat
+                    rot *= Quaternion.Euler(0f, Mathf.Sin(t * _swimFreq + _phase + 1.2f) * (_boss ? 3f : 6f), 0f);
+                    break;
+                case SwimStyle.Whale:
+                case SwimStyle.Ray:
+                    rot *= Quaternion.Euler(Mathf.Sin(t * _swimFreq + _phase + 1.0f) * 5f, 0f, 0f);
+                    break;
+                case SwimStyle.Jelly:
+                    rot *= Quaternion.Euler(0f, 0f, Mathf.Sin(t * 0.9f + _phase) * 10f);
+                    break;
+                case SwimStyle.Serpent:
+                    rot *= Quaternion.Euler(Mathf.Sin(t * 1.1f + _phase) * 6f, Mathf.Sin(t * 1.4f + _phase) * 8f, 0f);
+                    break;
+            }
+            return rot;
+        }
+
+        // ---------------- Catmull-Rom ----------------
+
+        private Vector3 Point(float u)
+        {
+            Seg(u, out var p0, out var p1, out var p2, out var p3, out float t);
+            float t2 = t * t, t3 = t2 * t;
+            return 0.5f * ((2f * p1) + (-p0 + p2) * t + (2f * p0 - 5f * p1 + 4f * p2 - p3) * t2 + (-p0 + 3f * p1 - 3f * p2 + p3) * t3);
+        }
+
+        private Vector3 Derivative(float u)
+        {
+            Seg(u, out var p0, out var p1, out var p2, out var p3, out float t);
+            float t2 = t * t;
+            return 0.5f * ((-p0 + p2) + 2f * (2f * p0 - 5f * p1 + 4f * p2 - p3) * t + 3f * (-p0 + 3f * p1 - 3f * p2 + p3) * t2);
+        }
+
+        private void Seg(float u, out Vector3 p0, out Vector3 p1, out Vector3 p2, out Vector3 p3, out float t)
+        {
+            int i = Mathf.Clamp(Mathf.FloorToInt(u), 0, _segments - 1);
+            t = u - i;
+            p0 = _pts[i]; p1 = _pts[i + 1]; p2 = _pts[i + 2]; p3 = _pts[i + 3];
         }
     }
 }
-
