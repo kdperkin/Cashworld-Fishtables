@@ -19,7 +19,10 @@ namespace FishShooter.Gameplay
         // ---------- Money ----------
         // All money is stored in cents (long / int) so there are no rounding errors.
         // $1.00 of balance pays $1.00 of reward. A win = bet x pay-table multiplier.
-        public const long MaxPayoutPerCatchCents = 50000;  // $500 cap on any single catch; higher wins go to server review
+        // Payout pacing: the most one shot can pay directly ($200). Anything above that is queued
+        // and released evenly over the next PayoutReleaseSeconds, so big wins arrive as a steady rotation.
+        public const long MaxPayoutPerShotCents = 20000;   // $200.00 per shot
+        public const float PayoutReleaseSeconds = 20f;     // queued overflow is paid out over 20 seconds
 
         /// <summary>Formats cents as dollars, e.g. 1240 -> "$12.40".</summary>
         public static string Money(long cents)

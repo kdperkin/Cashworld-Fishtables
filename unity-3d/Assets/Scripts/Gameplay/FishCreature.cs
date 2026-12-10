@@ -134,14 +134,9 @@ namespace FishShooter.Gameplay
                 SpecialAttacks.AwakenAttack(transform.position, SpeciesName, awaken);
             }
 
-            // bet is in cents, so win is in cents: $2.00 bet x 20 = $40.00
+            // bet is in cents, so win is in cents: $2.00 bet x 20 = $40.00.
+            // GameManager applies the per-shot cap and queues any overflow for paced payout.
             long win = (long)points * Mathf.Max(1, bet) * Mathf.Max(1, multiplier) * awaken;
-            if (win > GalaxyRaidRules.MaxPayoutPerCatchCents)
-            {
-                // Over the cap: pay the cap and flag the rest for server review
-                Debug.LogWarning($"[GalaxyRaid] {SpeciesName} win {GalaxyRaidRules.Money(win)} is over the {GalaxyRaidRules.Money(GalaxyRaidRules.MaxPayoutPerCatchCents)} cap. Flagged for review.");
-                win = GalaxyRaidRules.MaxPayoutPerCatchCents;
-            }
             if (win > 0) GameManager.Instance?.AddWinnings(win, this);
             if (IsBoss || win >= (long)bet * 50) SoundManager.Instance?.PlayCatch(true);
             else if (win > 0) SoundManager.Instance?.PlayCatch(false);

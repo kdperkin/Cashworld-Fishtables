@@ -86,9 +86,19 @@ namespace FishShooter.Gameplay
             OnComboChanged?.Invoke(0, 0f);
         }
 
-        /// <summary>Takes the bet for one shot. Free during bonus games.</summary>
+        // ---------- Payout pacing ----------
+        // Each shot has a budget of MaxPayoutPerShotCents paid directly.
+        // Anything above that waits in a queue and is released evenly over PayoutReleaseSeconds.
+        private long _shotPaidCents;   // paid directly during the current shot
+        private long _queuedCents;     // waiting to be released
+
+        /// <summary>Money still waiting in the payout queue (cents).</summary>
+        public long QueuedCents => _queuedCents;
+
+        /// <summary>Takes the bet for one shot. Free during bonus games. Each shot starts a fresh payout budget.</summary>
         public bool TrySpendBet()
         {
+            _shotPaidCents = 0;
             if (BonusModes.FreePlay) return true;
             int bet = CurrentBet;
             if (coins < bet) return false;
@@ -104,17 +114,48 @@ namespace FishShooter.Gameplay
             OnCoinsChanged?.Invoke(coins);
         }
 
-        /// <summary>Pays a win (points x bet already worked out).</summary>
+        /// <summary>
+        /// Pays a win in cents. Up to MaxPayoutPerShotCents is paid right away for this shot;
+        /// anything above that is queued and paid out over the next few seconds.
+        /// </summary>
         public void AddWinnings(long amount, FishCreature fish)
         {
             if (amount <= 0) return;
-            coins += amount;
+            long room = Math.Max(0, GalaxyRaidRules.MaxPayoutPerShotCents - _shotPaidCents);
+            long direct = Math.Min(amount, room);
+            long overflow = amount - direct;
+
+            _shotPaidCents += direct;
+            _queuedCents += overflow;
+
+            // Stats and bonus tracking count the full win, whether it is paid now or queued
             totalCoinsWon += amount;
             if (fish != null) totalFishCaught++;
-            OnCoinsChanged?.Invoke(coins);
             OnFishCaught?.Invoke(fish, amount);
             BonusModes.OnWin(amount);
+
+            if (direct > 0) CreditNow(direct);
+            if (overflow > 0) Debug.Log($"[GalaxyRaid] {GalaxyRaidRules.Money(overflow)} queued, paid over {GalaxyRaidRules.PayoutReleaseSeconds:0}s.");
             SoundManager.Instance?.PlayCoin();
+        }
+
+        private void CreditNow(long cents)
+        {
+            coins += cents;
+            OnCoinsChanged?.Invoke(coins);
+        }
+
+        private void Update()
+        {
+            if (_queuedCents <= 0) return;
+            // Release at a steady rate: at least one shot's budget per release window,
+            // faster only if the queue is large, so the queue empties in roughly PayoutReleaseSeconds.
+            double perSecond = Math.Max(
+                GalaxyRaidRules.MaxPayoutPerShotCents / (double)GalaxyRaidRules.PayoutReleaseSeconds,
+                _queuedCents / (double)GalaxyRaidRules.PayoutReleaseSeconds);
+            long release = Math.Min(_queuedCents, Math.Max(1, (long)Math.Ceiling(perSecond * Time.deltaTime)));
+            _queuedCents -= release;
+            CreditNow(release);
         }
 
         /// <summary>Older name for AddWinnings.</summary>
