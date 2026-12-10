@@ -7,12 +7,16 @@ using FishShooter.Audio;
 namespace FishShooter.Gameplay
 {
     /// <summary>
-    /// Tap-to-shoot cannon. Every tap (finger or mouse click) turns the cannon toward the
-    /// tapped spot and fires one plasma net. Tapping directly on a character locks the shot
-    /// onto that character so it follows it while it swims.
+    /// The player's cannon. Tap to shoot. Three weapons, like the cabinet's "switch weapon":
+    ///   CANNON      - one shot per tap
+    ///   MACHINE GUN - hold your finger down for rapid fire (faster shooting speed)
+    ///   LOCK-ON     - tap a character to lock on; it keeps firing at that character until it is caught
+    /// Each paid shot can also launch Rockets or start a bonus game.
     /// </summary>
     public class PlayerCannon : MonoBehaviour
     {
+        public enum Weapon { Cannon, MachineGun, LockOn }
+
         [Header("Aiming")]
         [SerializeField] private Transform turretPivot;
         [SerializeField] private Transform firePoint;
@@ -21,10 +25,11 @@ namespace FishShooter.Gameplay
         [SerializeField] private float tapRadius = 0.9f;
 
         [Header("Weapon")]
-        [Tooltip("Fastest a player can tap-fire (shots per second).")]
-        [SerializeField] private float fireRate = 6.0f;
+        [SerializeField] private Weapon weapon = Weapon.Cannon;
+        [SerializeField] private float cannonRate = 6f;
+        [SerializeField] private float machineGunRate = 10f;
+        [SerializeField] private float lockOnRate = 5f;
         [SerializeField] private float damagePerBetRatio = 1.0f;
-        [SerializeField] private bool autoFire = false;
 
         [Header("Visual Feedback")]
         [SerializeField] private Transform barrelTransform;
@@ -42,10 +47,14 @@ namespace FishShooter.Gameplay
         private FishCreature _lockedTarget;
         private readonly List<RaycastResult> _uiHits = new List<RaycastResult>();
 
+        public Weapon CurrentWeapon => weapon;
+        public Vector3 MuzzlePosition => firePoint != null ? firePoint.position : (turretPivot != null ? turretPivot.position : transform.position);
+
+        /// <summary>Kept for the HUD: true when not on the plain cannon.</summary>
         public bool AutoFire
         {
-            get => autoFire;
-            set => autoFire = value;
+            get => weapon != Weapon.Cannon;
+            set => weapon = value ? Weapon.MachineGun : Weapon.Cannon;
         }
 
         private void Awake()
@@ -67,21 +76,12 @@ namespace FishShooter.Gameplay
             col.isTrigger = true;
             col.radius = 0.5f;
 
-            // Kinematic body so trigger hits register against the characters' colliders.
             var body = _projectilePrefab.AddComponent<Rigidbody>();
             body.isKinematic = true;
             body.useGravity = false;
 
-            var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            filter.sharedMesh = sphere.GetComponent<MeshFilter>().sharedMesh;
-            Destroy(sphere);
-
-            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            Material mat = new Material(urpLit);
-            mat.SetColor("_BaseColor", new Color(0.1f, 0.9f, 1.0f));
-            mat.SetColor("_EmissionColor", new Color(0.2f, 1.4f, 2.5f) * 4.5f);
-            mat.EnableKeyword("_EMISSION");
-            rend.sharedMaterial = mat;
+            filter.sharedMesh = GalaxyFx.SphereMesh;
+            rend.sharedMaterial = GalaxyFx.GlowMaterial(new Color(0.1f, 0.9f, 1.0f), 4.5f);
 
             _projectilePrefab.AddComponent<PlasmaProjectile>();
             _projectilePrefab.transform.localScale = new Vector3(0.45f, 0.45f, 0.8f);
@@ -93,40 +93,63 @@ namespace FishShooter.Gameplay
             _fireCooldown -= Time.deltaTime;
             if (_lockedTarget != null && _lockedTarget.IsDead) _lockedTarget = null;
 
-            HandleTap();
-            HandleAutoFire();
+            if (!GameManager.InputBlocked)
+            {
+                HandlePress();
+                HandleHold();
+                HandleLockOn();
+            }
             RotateTurret();
             UpdateRecoil();
         }
 
         // ---------------- Input ----------------
 
-        private void HandleTap()
+        private void HandlePress()
         {
-            // Pointer covers touch screens, mouse and pen, so the same code works on phone and desktop.
             var pointer = Pointer.current;
             if (pointer == null || !pointer.press.wasPressedThisFrame) return;
 
             Vector2 screenPos = pointer.position.ReadValue();
             if (IsOverUI(screenPos)) return; // taps on buttons don't shoot
-
             if (!TryGetAimPoint(screenPos, out Vector3 point, out FishCreature tapped)) return;
 
             _aimPoint = point;
             _hasAim = true;
             _lockedTarget = tapped;
+            SnapBarrel(point);
 
-            // Snap the barrel to the tap so the shot leaves in the right direction immediately.
-            Vector3 dir = point - turretPivot.position;
-            if (dir.sqrMagnitude > 0.001f) turretPivot.rotation = Quaternion.LookRotation(dir.normalized, Vector3.up);
+            // A won Laser Beam fires on the next tap, for free.
+            if (SpecialAttacks.LaserArmed)
+            {
+                SpecialAttacks.FireLaser(MuzzlePosition, point - MuzzlePosition);
+                _currentRecoil = recoilDistance * 2f;
+                return;
+            }
 
             TryFire();
         }
 
-        private void HandleAutoFire()
+        private void HandleHold()
         {
-            if (!autoFire || !_hasAim) return;
-            if (_lockedTarget != null) _aimPoint = _lockedTarget.transform.position;
+            if (weapon != Weapon.MachineGun) return;
+            var pointer = Pointer.current;
+            if (pointer == null || !pointer.press.isPressed || pointer.press.wasPressedThisFrame) return;
+            Vector2 screenPos = pointer.position.ReadValue();
+            if (IsOverUI(screenPos)) return;
+            if (TryGetAimPoint(screenPos, out Vector3 point, out FishCreature tapped))
+            {
+                _aimPoint = point;
+                _hasAim = true;
+                _lockedTarget = tapped;
+            }
+            TryFire();
+        }
+
+        private void HandleLockOn()
+        {
+            if (weapon != Weapon.LockOn || _lockedTarget == null) return;
+            _aimPoint = _lockedTarget.transform.position;
             TryFire();
         }
 
@@ -148,19 +171,13 @@ namespace FishShooter.Gameplay
             if (_mainCamera == null) return false;
 
             Ray ray = _mainCamera.ScreenPointToRay(screenPos);
-
-            // A thick ray makes small, fast characters easy to tap.
             var hits = Physics.SphereCastAll(ray, tapRadius, 500f);
             float best = float.MaxValue;
             foreach (var h in hits)
             {
                 var fish = h.collider.GetComponentInParent<FishCreature>();
                 if (fish == null || fish.IsDead) continue;
-                if (h.distance < best)
-                {
-                    best = h.distance;
-                    tapped = fish;
-                }
+                if (h.distance < best) { best = h.distance; tapped = fish; }
             }
 
             if (tapped != null)
@@ -169,8 +186,7 @@ namespace FishShooter.Gameplay
                 return true;
             }
 
-            // Empty space: aim at the swim lane (the plane the characters move through).
-            Plane lane = new Plane(-_mainCamera.transform.forward, new Vector3(0f, 0f, transform.position.z));
+            Plane lane = new Plane(-_mainCamera.transform.forward, Vector3.zero);
             if (!lane.Raycast(ray, out float enter)) return false;
             point = ray.GetPoint(enter);
             return true;
@@ -178,37 +194,69 @@ namespace FishShooter.Gameplay
 
         // ---------------- Firing ----------------
 
+        private float CurrentRate()
+        {
+            float rate = weapon == Weapon.MachineGun ? machineGunRate : weapon == Weapon.LockOn ? lockOnRate : cannonRate;
+            return rate * BonusModes.FireRateBoost;
+        }
+
         private void TryFire()
         {
             if (_fireCooldown > 0f) return;
+            bool free = BonusModes.FreePlay;
             if (GameManager.Instance != null && !GameManager.Instance.TrySpendBet()) return;
             FireShot();
+
+            if (!free)
+            {
+                int bet = GameManager.Instance != null ? GameManager.Instance.CurrentBet : 1;
+                if (Random.value < GalaxyRaidRules.RocketChance) SpecialAttacks.Rockets(MuzzlePosition, bet);
+                BonusModes.TryTrigger();
+            }
         }
 
         public void FireShot()
         {
-            _fireCooldown = 1f / Mathf.Max(0.1f, fireRate);
+            _fireCooldown = 1f / Mathf.Max(0.1f, CurrentRate());
             _currentRecoil = recoilDistance;
 
-            Vector3 spawnPos = firePoint != null ? firePoint.position : turretPivot.position + turretPivot.forward * 2.5f;
+            Vector3 spawnPos = MuzzlePosition + (firePoint == null ? turretPivot.forward * 2.5f : Vector3.zero);
             Vector3 target = _hasAim ? _aimPoint : spawnPos + turretPivot.forward * 20f;
-            Vector3 fireDir = (target - spawnPos);
+            Vector3 fireDir = target - spawnPos;
             if (fireDir.sqrMagnitude < 0.001f) fireDir = turretPivot.forward;
 
             GameObject bullet = Instantiate(_projectilePrefab, spawnPos, Quaternion.LookRotation(fireDir.normalized));
             bullet.transform.parent = null;
             bullet.SetActive(true);
 
-            int currentBet = GameManager.Instance != null ? GameManager.Instance.CurrentBet : 20;
-            float damage = currentBet * damagePerBetRatio;
-
+            int currentBet = GameManager.Instance != null ? GameManager.Instance.CurrentBet : 1;
             var proj = bullet.GetComponent<PlasmaProjectile>();
-            proj.Fire(fireDir, damage, currentBet, fireDir.magnitude, _lockedTarget != null ? _lockedTarget.transform : null);
+            proj.Fire(fireDir, currentBet * damagePerBetRatio, currentBet, fireDir.magnitude, _lockedTarget != null ? _lockedTarget.transform : null);
 
-            SoundManager.Instance?.PlayShoot();
+            SoundManager.Instance?.PlayShoot(weapon == Weapon.MachineGun ? 1.25f : 1f);
         }
 
+        // ---------------- Weapons ----------------
+
+        public void CycleWeapon()
+        {
+            weapon = weapon == Weapon.Cannon ? Weapon.MachineGun : weapon == Weapon.MachineGun ? Weapon.LockOn : Weapon.Cannon;
+            if (weapon != Weapon.LockOn) _lockedTarget = null;
+            SoundManager.Instance?.PlayBetChange();
+        }
+
+        /// <summary>Older name used by the HUD's AUTO button.</summary>
+        public void ToggleAutoFire() => CycleWeapon();
+
+        public static string WeaponLabel(Weapon w) => w == Weapon.Cannon ? "CANNON" : w == Weapon.MachineGun ? "MACHINE GUN" : "LOCK-ON";
+
         // ---------------- Visuals ----------------
+
+        private void SnapBarrel(Vector3 point)
+        {
+            Vector3 dir = point - turretPivot.position;
+            if (dir.sqrMagnitude > 0.001f) turretPivot.rotation = Quaternion.LookRotation(dir.normalized, Vector3.up);
+        }
 
         private void RotateTurret()
         {
@@ -225,11 +273,6 @@ namespace FishShooter.Gameplay
             if (barrelTransform == null) return;
             _currentRecoil = Mathf.MoveTowards(_currentRecoil, 0f, Time.deltaTime * recoilRecoverySpeed);
             barrelTransform.localPosition = _barrelInitialLocalPos - Vector3.forward * _currentRecoil;
-        }
-
-        public void ToggleAutoFire()
-        {
-            autoFire = !autoFire;
         }
     }
 }

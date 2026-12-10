@@ -14,6 +14,7 @@ namespace FishShooter.Gameplay
         private float _damage = 25f;
         private int _betValue = 20;
         private bool _hitsDone;
+        private bool _rolled;
         private HashSet<FishCreature> _hitCreatures = new HashSet<FishCreature>();
         private MeshRenderer _renderer;
         private Material _netMaterial;
@@ -57,14 +58,19 @@ namespace FishShooter.Gameplay
                 _currentRadius = Mathf.Lerp(0.2f, _maxRadius, Mathf.Sin(t * Mathf.PI * 0.5f));
                 transform.localScale = Vector3.one * (_currentRadius * 2f);
 
-                Collider[] hits = Physics.OverlapSphere(transform.position, _currentRadius);
-                foreach (var hit in hits)
+                // Everything inside the full net is rolled once, on the first frame.
+                // The bet is shared between everything the net touches, so one shot never pays more than RTP on average.
+                if (_hitCreatures.Count == 0 && !_rolled)
                 {
-                    var fish = hit.GetComponentInParent<FishCreature>();
-                    if (fish != null && !fish.IsDead && _hitCreatures.Add(fish))
+                    _rolled = true;
+                    Collider[] hits = Physics.OverlapSphere(transform.position, _maxRadius);
+                    foreach (var hit in hits)
                     {
-                        fish.TakeDamage(_damage, _betValue);
+                        var fish = hit.GetComponentInParent<FishCreature>();
+                        if (fish != null && !fish.IsDead) _hitCreatures.Add(fish);
                     }
+                    int shared = _hitCreatures.Count;
+                    foreach (var fish in _hitCreatures) fish.OnNetHit(_betValue, shared);
                 }
 
                 if (lastExpandFrame) _hitsDone = true;

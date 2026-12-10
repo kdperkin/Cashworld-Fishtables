@@ -67,7 +67,7 @@ namespace FishShooter.UI
         {
             if (betText != null)
             {
-                betText.text = $"BET: {bet:N0}";
+                betText.text = $"BET  {bet:N0}";
             }
         }
 
@@ -98,7 +98,7 @@ namespace FishShooter.UI
             if (_playerCannon == null) _playerCannon = Object.FindAnyObjectByType<PlayerCannon>();
             if (_playerCannon != null)
             {
-                _playerCannon.ToggleAutoFire();
+                _playerCannon.CycleWeapon();
                 UpdateAutoFireDisplay(_playerCannon.AutoFire);
             }
         }
@@ -107,8 +107,9 @@ namespace FishShooter.UI
         {
             if (autoFireText != null)
             {
-                autoFireText.text = isAuto ? "AUTO: ON" : "AUTO: OFF";
-                autoFireText.color = isAuto ? new Color(0.2f, 1f, 0.4f) : Color.white;
+                var w = _playerCannon != null ? _playerCannon.CurrentWeapon : PlayerCannon.Weapon.Cannon;
+                autoFireText.text = PlayerCannon.WeaponLabel(w);
+                autoFireText.color = w == PlayerCannon.Weapon.Cannon ? Color.white : (w == PlayerCannon.Weapon.MachineGun ? new Color(1f, 0.75f, 0.2f) : new Color(0.3f, 1f, 0.5f));
             }
         }
 

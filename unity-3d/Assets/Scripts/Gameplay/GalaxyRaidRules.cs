@@ -1,0 +1,109 @@
+using UnityEngine;
+
+namespace FishShooter.Gameplay
+{
+    /// <summary>
+    /// Operator settings and the capture math for CashWorld: Galaxy Raid.
+    /// Mirrors the manual's System Adjustment page (Chance Level, Odds Level, bets).
+    ///
+    /// How a catch works (standard fish-table math):
+    ///   every net that touches a character rolls  P(catch) = RTP / (expected points of that character)
+    ///   and when one net touches N characters, each roll is divided by N, so a shot never returns more than RTP on average.
+    ///   A catch pays  points x bet  (x any multiplier).
+    ///
+    /// The live server (cashworld-backend) is the final word on wins once the game is connected;
+    /// this local copy is what runs in the Unity editor and offline builds.
+    /// </summary>
+    public static class GalaxyRaidRules
+    {
+        // ---------- Operator settings ----------
+        public static OddsLevel Odds = OddsLevel.Low;  // manual default: LOW
+        public static int ChanceLevel = 4;             // 1..26, higher = harder (manual default 4)
+        public static int MinBet = 1;                  // manual default 1
+        public static int MaxBet = 1000;               // manual default 1000
+        public static readonly int[] BetLadder = { 1, 2, 5, 10, 20, 30, 50, 100, 150, 200, 300, 500, 1000 };
+
+        /// <summary>Return-to-player from the chance level: level 1 = 98.5%, each level takes 0.5% off (level 4 = 97%).</summary>
+        public static float Rtp => Mathf.Clamp(0.985f - (Mathf.Clamp(ChanceLevel, 1, 26) - 1) * 0.005f, 0.80f, 0.99f);
+
+        // ---------- Feature odds ----------
+        public const float PowerUpChance = 0.25f;                       // boss caught -> Awaken Attack
+        public static readonly int[] AwakenMultipliers = { 2, 2, 3, 3, 4, 5 };
+        public const float LightningVariantChance = 0.07f;
+        public const float VortexVariantChance = 0.05f;
+        public const float RocketChance = 0.015f;                       // per paid shot
+        public const float MeteorBlitzChance = 1f / 700f;               // "Fast Bombs" style free bonus
+        public const float SolarStormChance = 1f / 1000f;               // "Fire Storm" style free bonus
+
+        // Jackpot Roulette rings (x bet). Inner ring pays the most.
+        public static readonly int[] RouletteOuter = { 20, 30, 40, 50, 60, 80 };
+        public static readonly int[] RouletteMiddle = { 100, 120, 150, 180, 200 };
+        public static readonly int[] RouletteInner = { 250, 300, 400, 500, 800 };
+        public static readonly float[] RouletteRingChance = { 0.62f, 0.29f, 0.09f };
+
+        // Thunder Dragon win multiplier (x1 to x3)
+        public static readonly int[] ThunderMultipliers = { 1, 1, 1, 2, 2, 3 };
+
+        public static int RollPoints(CharacterDef d)
+        {
+            int lo = d.MinPoints(Odds), hi = d.MaxPoints(Odds);
+            if (hi <= lo) return lo;
+            // Ranges lean toward the low end, like the cabinet: big values are rarer.
+            float t = Random.value;
+            return Mathf.RoundToInt(Mathf.Lerp(lo, hi, t * t));
+        }
+
+        public static int RollAwaken() => AwakenMultipliers[Random.Range(0, AwakenMultipliers.Length)];
+
+        /// <summary>Average points a character is worth, including its feature, used to set its catch chance.</summary>
+        public static float ExpectedPoints(CharacterDef d, FishVariant v)
+        {
+            if (d == null) return 10f;
+            float baseEv;
+            switch (d.Special)
+            {
+                case SpecialKind.SupernovaBomb:   baseEv = 60f; break;
+                case SpecialKind.LaserBeam:       baseEv = 70f; break;
+                case SpecialKind.BreakingDrill:   baseEv = 70f; break;
+                case SpecialKind.JackpotRoulette: baseEv = RouletteEv(); break;
+                case SpecialKind.ThunderDragon:   baseEv = 300f; break;
+                default:
+                {
+                    int lo = d.MinPoints(Odds), hi = d.MaxPoints(Odds);
+                    baseEv = lo + (hi - lo) / 3f; // mean of the low-leaning roll
+                    break;
+                }
+            }
+
+            if (d.PowerUp)
+            {
+                float avgMult = 0f;
+                foreach (var m in AwakenMultipliers) avgMult += m;
+                avgMult /= AwakenMultipliers.Length;
+                baseEv *= 1f + PowerUpChance * (avgMult - 1f);
+            }
+
+            if (v == FishVariant.Lightning) baseEv += 55f;   // chain of 4-10 small/medium catches
+            else if (v == FishVariant.Vortex) baseEv *= 3.5f;
+            return Mathf.Max(1f, baseEv);
+        }
+
+        public static bool RollCapture(CharacterDef d, FishVariant v, int sharedHits)
+        {
+            float p = Rtp / (ExpectedPoints(d, v) * Mathf.Max(1, sharedHits));
+            return Random.value < p;
+        }
+
+        public static float RouletteEv()
+        {
+            return RouletteRingChance[0] * Avg(RouletteOuter) + RouletteRingChance[1] * Avg(RouletteMiddle) + RouletteRingChance[2] * Avg(RouletteInner);
+        }
+
+        private static float Avg(int[] a)
+        {
+            float s = 0f;
+            foreach (var x in a) s += x;
+            return s / a.Length;
+        }
+    }
+}

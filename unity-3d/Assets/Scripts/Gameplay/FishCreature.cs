@@ -1,44 +1,68 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using FishShooter.Audio;
 
 namespace FishShooter.Gameplay
 {
+    public enum CaptureSource { Player, Effect }
+
+    /// <summary>
+    /// A character swimming through the galaxy. Nets roll a catch chance from the pay table (see GalaxyRaidRules);
+    /// a catch pays points x bet, shows the win, and starts the character's special attack if it has one.
+    /// </summary>
     public class FishCreature : MonoBehaviour
     {
-        [Header("Species Config")]
+        public static readonly List<FishCreature> Active = new List<FishCreature>();
+
+        [Header("Character")]
+        [SerializeField] private string characterId;
+
+        [Header("Legacy (used only when no character id is set)")]
         [SerializeField] private string speciesName = "Cosmic Fish";
-        [SerializeField] private int baseRewardMultiplier = 5; // Reward = Bet * baseRewardMultiplier
+        [SerializeField] private int baseRewardMultiplier = 5;
         [SerializeField] private float maxHealth = 100f;
         [SerializeField] private bool isBoss = false;
-
-        [Header("Feedback")]
         [SerializeField] private Color rewardColor = new Color(1.0f, 0.85f, 0.2f);
 
-        private float _currentHealth;
         private Renderer[] _renderers;
         private MaterialPropertyBlock _propBlock;
         private Coroutine _flashCoroutine;
-        private bool _isDead = false;
+        private bool _isDead;
         private Vector3 _baseScale;
+        private CharacterDef _def;
 
-        public string SpeciesName => speciesName;
-        public int BaseRewardMultiplier => baseRewardMultiplier;
-        public bool IsBoss => isBoss;
+        public CharacterDef Def => _def ??= GalaxyRaidPaytable.Get(characterId);
+        public string CharacterId => characterId;
+        public FishVariant Variant { get; private set; }
+        public string SpeciesName => Def != null ? Def.Name : speciesName;
+        public int BaseRewardMultiplier => Def != null ? Def.MaxPoints(GalaxyRaidRules.Odds) : baseRewardMultiplier;
+        public bool IsBoss => Def != null ? Def.IsBoss : isBoss;
         public bool IsDead => _isDead;
-        public float HealthNormalized => Mathf.Clamp01(_currentHealth / maxHealth);
+        public float HealthNormalized => _isDead ? 0f : 1f;
+        public Color RewardColor => Def != null ? Def.Glow : rewardColor;
+
+        /// <summary>Approximate size of the character in world units.</summary>
+        public float Radius
+        {
+            get
+            {
+                var sc = GetComponent<SphereCollider>();
+                if (sc == null) return 1f;
+                Vector3 s = transform.lossyScale;
+                return sc.radius * Mathf.Max(s.x, Mathf.Max(s.y, s.z));
+            }
+        }
 
         public event Action<FishCreature> OnDied;
 
         private void Awake()
         {
-            _currentHealth = maxHealth;
             _renderers = GetComponentsInChildren<Renderer>();
             _propBlock = new MaterialPropertyBlock();
             _baseScale = transform.localScale;
 
-            // Ensure collider
             if (GetComponent<Collider>() == null && GetComponentInChildren<Collider>() == null)
             {
                 var col = gameObject.AddComponent<SphereCollider>();
@@ -46,37 +70,102 @@ namespace FishShooter.Gameplay
             }
         }
 
+        private void OnEnable() { if (!_isDead && !Active.Contains(this)) Active.Add(this); }
+        private void OnDisable() { Active.Remove(this); }
+
+        // ---------------- Setup ----------------
+
+        public void SetCharacter(string id)
+        {
+            characterId = id;
+            _def = GalaxyRaidPaytable.Get(id);
+        }
+
+        public void SetVariant(FishVariant variant)
+        {
+            Variant = variant;
+            if (variant != FishVariant.Normal && Application.isPlaying) VariantAura.Attach(this, variant);
+        }
+
+        /// <summary>Legacy setup used by the old scene builder.</summary>
         public void Setup(string name, int multiplier, float health, bool boss, Color color)
         {
             speciesName = name;
             baseRewardMultiplier = multiplier;
             maxHealth = health;
-            _currentHealth = health;
             isBoss = boss;
             rewardColor = color;
         }
 
-        public void TakeDamage(float damage, int betValue)
+        // ---------------- Hits ----------------
+
+        /// <summary>Kept for older callers: one net hit with no other characters in the net.</summary>
+        public void TakeDamage(float damage, int betValue) => OnNetHit(betValue, 1);
+
+        /// <summary>A player's net touched this character. sharedHits = how many characters the same net touched.</summary>
+        public bool OnNetHit(int bet, int sharedHits)
         {
-            if (_isDead) return;
-
-            _currentHealth -= damage;
+            if (_isDead) return false;
             SoundManager.Instance?.PlayHit();
-
             if (_flashCoroutine != null) StopCoroutine(_flashCoroutine);
             _flashCoroutine = StartCoroutine(HitFlashRoutine());
 
-            if (_currentHealth <= 0f)
-            {
-                Die(betValue);
-            }
+            bool caught = Def != null
+                ? GalaxyRaidRules.RollCapture(Def, Variant, sharedHits)
+                : UnityEngine.Random.value < GalaxyRaidRules.Rtp / (Mathf.Max(1, baseRewardMultiplier) * Mathf.Max(1, sharedHits));
+
+            if (caught) Capture(bet, CaptureSource.Player);
+            return caught;
         }
+
+        /// <summary>Catches this character and pays it. Returns the points won.</summary>
+        public long Capture(int bet, CaptureSource source, int multiplier = 1)
+        {
+            if (_isDead) return 0;
+            _isDead = true;
+            Active.Remove(this);
+
+            int points = Def != null ? (Def.IsSpecial ? 0 : GalaxyRaidRules.RollPoints(Def)) : baseRewardMultiplier;
+
+            int awaken = 1;
+            if (Def != null && Def.PowerUp && UnityEngine.Random.value < GalaxyRaidRules.PowerUpChance)
+            {
+                awaken = GalaxyRaidRules.RollAwaken();
+                SpecialAttacks.AwakenAttack(transform.position, SpeciesName, awaken);
+            }
+
+            long win = (long)points * Mathf.Max(1, bet) * Mathf.Max(1, multiplier) * awaken;
+            if (win > 0) GameManager.Instance?.AddWinnings(win, this);
+            if (IsBoss || win >= (long)bet * 50) SoundManager.Instance?.PlayCatch(true);
+            else if (win > 0) SoundManager.Instance?.PlayCatch(false);
+
+            // Show the win
+            Vector3 pos = transform.position + Vector3.up * 0.6f;
+            if (win > 0)
+            {
+                string label = IsBoss ? $"{SpeciesName}\n+{win:N0}" : $"+{win:N0}";
+                FloatingText.Spawn(pos, label, Color.Lerp(RewardColor, new Color(1f, 0.85f, 0.2f), 0.6f), IsBoss ? 12f : 8f);
+                GalaxyFx.CoinBurst(transform.position, Mathf.Clamp(points / 3 + 3, 3, 30));
+                if (IsBoss) RaidBanner.ShowWin(SpeciesName.ToUpper(), win, new Color(1f, 0.82f, 0.2f));
+            }
+            GalaxyFx.Flash(transform.position, Mathf.Max(1.5f, Radius * 1.2f), RewardColor, 0.4f, 4f);
+
+            // Only the player's own catch starts a feature (prevents endless chains)
+            if (source == CaptureSource.Player && Def != null && (Def.IsSpecial || Variant != FishVariant.Normal))
+                SpecialAttacks.Trigger(this, bet);
+
+            OnDied?.Invoke(this);
+            var mover = GetComponent<FishPathMovement>();
+            if (mover != null) mover.enabled = false;
+            StartCoroutine(DeathAnimationRoutine());
+            return win;
+        }
+
+        // ---------------- Visuals ----------------
 
         private IEnumerator HitFlashRoutine()
         {
-            // Flash bright white-cyan
-            Color hitColor = Color.white * 3f;
-            SetEmissionColor(hitColor);
+            SetEmissionColor(Color.white * 3f);
             yield return new WaitForSeconds(0.08f);
             SetEmissionColor(Color.clear);
         }
@@ -86,47 +175,26 @@ namespace FishShooter.Gameplay
             if (_renderers == null) return;
             for (int i = 0; i < _renderers.Length; i++)
             {
-                if (_renderers[i] != null)
-                {
-                    _renderers[i].GetPropertyBlock(_propBlock);
-                    _propBlock.SetColor("_EmissionColor", color);
-                    _renderers[i].SetPropertyBlock(_propBlock);
-                }
+                if (_renderers[i] == null) continue;
+                _renderers[i].GetPropertyBlock(_propBlock);
+                _propBlock.SetColor("_EmissionColor", color);
+                _renderers[i].SetPropertyBlock(_propBlock);
             }
-        }
-
-        private void Die(int betValue)
-        {
-            if (_isDead) return;
-            _isDead = true;
-
-            long totalWon = (long)betValue * baseRewardMultiplier;
-            GameManager.Instance?.RegisterFishCatch(this, totalWon);
-
-            string popup = isBoss ? $"★ {speciesName} ★\n+{totalWon:N0}!" : $"+{totalWon:N0}";
-            FloatingText.Spawn(transform.position + Vector3.up * 0.5f, popup, rewardColor, isBoss ? 12f : 8f);
-
-            OnDied?.Invoke(this);
-            StartCoroutine(DeathAnimationRoutine());
         }
 
         private IEnumerator DeathAnimationRoutine()
         {
-            // Spin, glow brightly and shrink into cosmic particles
-            float duration = 0.6f;
+            float duration = IsBoss ? 1.0f : 0.6f;
             float elapsed = 0f;
-
             while (elapsed < duration)
             {
                 elapsed += Time.deltaTime;
                 float t = elapsed / duration;
-
-                transform.localScale = Vector3.Lerp(_baseScale, Vector3.zero, t);
+                transform.localScale = Vector3.Lerp(_baseScale, Vector3.zero, t * t);
                 transform.Rotate(Vector3.up, 720f * Time.deltaTime, Space.World);
-                SetEmissionColor(Color.Lerp(rewardColor * 4f, Color.white * 6f, t));
+                SetEmissionColor(Color.Lerp(RewardColor * 4f, Color.white * 6f, t));
                 yield return null;
             }
-
             Destroy(gameObject);
         }
     }

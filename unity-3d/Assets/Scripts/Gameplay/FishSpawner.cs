@@ -4,8 +4,20 @@ using UnityEngine;
 
 namespace FishShooter.Gameplay
 {
+    /// <summary>
+    /// Sends Galaxy Raid characters across the screen: schools of small fry, single swimmers,
+    /// rare special crabs and bosses (with a warning banner), and Lightning / Vortex variants.
+    /// </summary>
     public class FishSpawner : MonoBehaviour
     {
+        [System.Serializable]
+        public struct SpawnEntry
+        {
+            public string characterId;
+            public GameObject prefab;
+        }
+
+        // Legacy config kept so the old scene builder still compiles.
         [System.Serializable]
         public struct FishSpawnConfig
         {
@@ -19,196 +31,158 @@ namespace FishShooter.Gameplay
             public float spawnWeight;
         }
 
-        [Header("Species Database")]
+        [Header("Galaxy Raid roster (filled by CashWorld > Rebuild Character Prefabs)")]
+        [SerializeField] private List<SpawnEntry> roster = new List<SpawnEntry>();
+
+        [Header("Legacy")]
         [SerializeField] private List<FishSpawnConfig> fishConfigs = new List<FishSpawnConfig>();
 
         [Header("Spawn Rate")]
-        [SerializeField] private float minSpawnInterval = 0.8f;
-        [SerializeField] private float maxSpawnInterval = 1.8f;
-        [SerializeField] private int maxSimultaneousFish = 30;
+        [SerializeField] private float minSpawnInterval = 0.6f;
+        [SerializeField] private float maxSpawnInterval = 1.4f;
+        [SerializeField] private int maxSimultaneousFish = 34;
+        [SerializeField] private int maxBosses = 2;
 
-        [Header("Play Area Bounds (3D Depth)")]
-        [SerializeField] private float xMin = -16f;
-        [SerializeField] private float xMax = 16f;
-        [SerializeField] private float yMin = -3f;
-        [SerializeField] private float yMax = 8f;
-        [SerializeField] private float zMin = 10f;
-        [SerializeField] private float zMax = 30f;
+        [Header("Play Area Bounds")]
+        [SerializeField] private float xMin = -22f;
+        [SerializeField] private float xMax = 22f;
+        [SerializeField] private float yMin = -5f;
+        [SerializeField] private float yMax = 10f;
+        [SerializeField] private float zMin = -1.5f;
+        [SerializeField] private float zMax = 1.5f;
 
-        private List<GameObject> _activeFish = new List<GameObject>();
-        private Coroutine _spawnRoutine;
+        private readonly List<(SpawnEntry entry, CharacterDef def)> _pool = new List<(SpawnEntry, CharacterDef)>();
 
         private void Start()
         {
-            _spawnRoutine = StartCoroutine(SpawnLoop());
+            foreach (var e in roster)
+            {
+                var d = GalaxyRaidPaytable.Get(e.characterId);
+                if (d != null && e.prefab != null) _pool.Add((e, d));
+            }
+            if (_pool.Count == 0) Debug.LogWarning("[Galaxy Raid] FishSpawner roster is empty. Run CashWorld > Rebuild Character Prefabs.");
+            StartCoroutine(SpawnLoop());
         }
 
         private IEnumerator SpawnLoop()
         {
-            // Initial burst of varied fish across screen
-            for (int i = 0; i < 10; i++)
-            {
-                SpawnRandomFish();
-            }
+            for (int i = 0; i < 10; i++) SpawnOne(smallOnly: true);
 
             while (true)
             {
                 yield return new WaitForSeconds(Random.Range(minSpawnInterval, maxSpawnInterval));
+                if (FishCreature.Active.Count >= maxSimultaneousFish) continue;
 
-                // Clean nulls from active list
-                _activeFish.RemoveAll(item => item == null);
+                var pick = Pick();
+                if (pick.def == null) continue;
 
-                if (_activeFish.Count < maxSimultaneousFish)
-                {
-                    float roll = Random.value;
-                    if (roll < 0.35f)
-                    {
-                        // School formation crossing together
-                        StartCoroutine(SpawnSchoolRoutine());
-                    }
-                    else if (roll < 0.50f)
-                    {
-                        // Wave curve formation
-                        StartCoroutine(SpawnWaveFormationRoutine());
-                    }
-                    else
-                    {
-                        // Single creature on natural arc
-                        SpawnRandomFish();
-                    }
-                }
+                if (pick.def.Tier == CharacterTier.Small && Random.value < 0.35f) StartCoroutine(School(pick));
+                else Spawn(pick, Path(pick.def), true);
             }
         }
 
-        public void SpawnRandomFish()
+        private void SpawnOne(bool smallOnly)
         {
-            if (fishConfigs == null || fishConfigs.Count == 0) return;
-
-            FishSpawnConfig config = SelectRandomConfig();
-            if (config.prefab == null) return;
-
-            Vector3[] path = GenerateCrossingPath(config.isBoss);
-            SpawnFishInstance(config, path);
+            var pick = Pick(smallOnly);
+            if (pick.def != null) Spawn(pick, Path(pick.def), false);
         }
 
-        private IEnumerator SpawnSchoolRoutine()
+        private IEnumerator School((SpawnEntry entry, CharacterDef def) pick)
         {
-            if (fishConfigs.Count == 0) yield break;
-
-            var smallConfigs = fishConfigs.FindAll(c => !c.isBoss && c.multiplier <= 10);
-            if (smallConfigs.Count == 0) smallConfigs = fishConfigs;
-
-            var config = smallConfigs[Random.Range(0, smallConfigs.Count)];
-            Vector3[] basePath = GenerateCrossingPath(false);
+            Vector3[] basePath = Path(pick.def);
             int count = Random.Range(4, 8);
-
             for (int i = 0; i < count; i++)
             {
-                Vector3 offset = new Vector3(Random.Range(-1.5f, 1.5f), Random.Range(-1.2f, 1.2f), Random.Range(-0.3f, 0.3f));
-                Vector3[] schoolPath = new Vector3[basePath.Length];
-                for (int p = 0; p < basePath.Length; p++)
-                {
-                    schoolPath[p] = basePath[p] + offset;
-                }
-
-                SpawnFishInstance(config, schoolPath);
+                Vector3 offset = new Vector3(Random.Range(-1.5f, 1.5f), Random.Range(-1.3f, 1.3f), Random.Range(-0.3f, 0.3f));
+                var p = new Vector3[basePath.Length];
+                for (int k = 0; k < p.Length; k++) p[k] = basePath[k] + offset;
+                Spawn(pick, p, false);
                 yield return new WaitForSeconds(Random.Range(0.18f, 0.35f));
             }
         }
 
-        private IEnumerator SpawnWaveFormationRoutine()
+        private (SpawnEntry entry, CharacterDef def) Pick(bool smallOnly = false)
         {
-            if (fishConfigs.Count == 0) yield break;
-
-            var midConfigs = fishConfigs.FindAll(c => !c.isBoss && c.multiplier >= 4 && c.multiplier <= 20);
-            if (midConfigs.Count == 0) midConfigs = fishConfigs;
-
-            var config = midConfigs[Random.Range(0, midConfigs.Count)];
-            Vector3[] basePath = GenerateCrossingPath(false);
-            int count = Random.Range(3, 5);
-
-            for (int i = 0; i < count; i++)
+            int bosses = 0;
+            var specialsAlive = new HashSet<string>();
+            foreach (var f in FishCreature.Active)
             {
-                Vector3 offset = new Vector3(0f, (i - count * 0.5f) * 1.2f, 0f);
-                Vector3[] wavePath = new Vector3[basePath.Length];
-                for (int p = 0; p < basePath.Length; p++)
-                {
-                    wavePath[p] = basePath[p] + offset;
-                }
+                if (f == null || f.Def == null) continue;
+                if (f.Def.IsBoss) bosses++;
+                if (f.Def.IsSpecial) specialsAlive.Add(f.Def.Id);
+            }
 
-                SpawnFishInstance(config, wavePath);
-                yield return new WaitForSeconds(0.25f);
+            float total = 0f;
+            var options = new List<(SpawnEntry, CharacterDef)>();
+            foreach (var p in _pool)
+            {
+                var d = p.def;
+                if (smallOnly && d.Tier != CharacterTier.Small) continue;
+                if (d.IsBoss && bosses >= maxBosses) continue;
+                if (d.IsSpecial && specialsAlive.Contains(d.Id)) continue; // one of each special at a time
+                options.Add(p);
+                total += d.Weight;
+            }
+            if (options.Count == 0) return (default, null);
+
+            float r = Random.Range(0f, total);
+            foreach (var o in options)
+            {
+                r -= o.Item2.Weight;
+                if (r <= 0f) return o;
+            }
+            return options[options.Count - 1];
+        }
+
+        private void Spawn((SpawnEntry entry, CharacterDef def) pick, Vector3[] path, bool announce)
+        {
+            var d = pick.def;
+            var go = Instantiate(pick.entry.prefab, path[0], Quaternion.identity, transform);
+
+            var creature = go.GetComponent<FishCreature>();
+            if (creature == null) creature = go.AddComponent<FishCreature>();
+            creature.SetCharacter(d.Id);
+
+            var variant = FishVariant.Normal;
+            if (d.Lightning && Random.value < GalaxyRaidRules.LightningVariantChance) variant = FishVariant.Lightning;
+            else if (d.Vortex && Random.value < GalaxyRaidRules.VortexVariantChance) variant = FishVariant.Vortex;
+            creature.SetVariant(variant);
+
+            var mover = go.GetComponent<FishPathMovement>();
+            if (mover == null) mover = go.AddComponent<FishPathMovement>();
+            mover.InitializePath(path, d.Speed * Random.Range(0.9f, 1.1f));
+
+            if (announce && d.IsBoss)
+            {
+                string label = d.PowerUp ? "  POWER UP" : "";
+                RaidBanner.Warn($"WARNING  {d.Name.ToUpper()} APPROACHING{label}", new Color(1f, 0.35f, 0.3f));
             }
         }
 
-        private void SpawnFishInstance(FishSpawnConfig config, Vector3[] path)
+        private Vector3[] Path(CharacterDef d)
         {
-            if (path == null || path.Length == 0) return;
-
-            GameObject fishObj = Instantiate(config.prefab, path[0], Quaternion.identity, transform);
-            
-            var creature = fishObj.GetComponent<FishCreature>();
-            if (creature == null) creature = fishObj.AddComponent<FishCreature>();
-            creature.Setup(config.speciesName, config.multiplier, config.health, config.isBoss, config.popupColor);
-
-            var mover = fishObj.GetComponent<FishPathMovement>();
-            if (mover == null) mover = fishObj.AddComponent<FishPathMovement>();
-            mover.InitializePath(path, config.speed);
-
-            _activeFish.Add(fishObj);
-        }
-
-        private FishSpawnConfig SelectRandomConfig()
-        {
-            float totalWeight = 0f;
-            foreach (var cfg in fishConfigs) totalWeight += cfg.spawnWeight;
-
-            float r = Random.Range(0f, totalWeight);
-            float current = 0f;
-
-            foreach (var cfg in fishConfigs)
-            {
-                current += cfg.spawnWeight;
-                if (r <= current) return cfg;
-            }
-
-            return fishConfigs[0];
-        }
-
-        private Vector3[] GenerateCrossingPath(bool isBoss)
-        {
-            // Pick entrance style:
-            // 0: Left to Right across screen
-            // 1: Right to Left across screen
-            // 2: Top-Left to Bottom-Right or Top-Right to Bottom-Left
-            int style = Random.Range(0, 3);
-            
-            float startX, endX, startY, endY, midY1, midY2;
+            bool big = d.IsBoss || d.Tier == CharacterTier.Large;
+            float pad = big ? 8f : 4f;
+            int style = big ? Random.Range(0, 2) : Random.Range(0, 3);
             float z = Random.Range(zMin, zMax);
+            float startX, endX, startY, endY, midY1, midY2;
 
-            if (style == 0) // Left to Right
+            if (style == 0 || style == 1)
             {
-                startX = xMin - 4f;
-                endX = xMax + 4f;
-                startY = Random.Range(yMin, yMax);
-                endY = Random.Range(yMin, yMax);
-                midY1 = startY + Random.Range(-4f, 4f);
-                midY2 = endY + Random.Range(-4f, 4f);
+                bool leftToRight = style == 0;
+                startX = leftToRight ? xMin - pad : xMax + pad;
+                endX = leftToRight ? xMax + pad : xMin - pad;
+                float lo = big ? yMin + 2f : yMin, hi = big ? yMax - 2f : yMax;
+                startY = Random.Range(lo, hi);
+                endY = Random.Range(lo, hi);
+                midY1 = startY + Random.Range(-3f, 3f);
+                midY2 = endY + Random.Range(-3f, 3f);
             }
-            else if (style == 1) // Right to Left
-            {
-                startX = xMax + 4f;
-                endX = xMin - 4f;
-                startY = Random.Range(yMin, yMax);
-                endY = Random.Range(yMin, yMax);
-                midY1 = startY + Random.Range(-4f, 4f);
-                midY2 = endY + Random.Range(-4f, 4f);
-            }
-            else // Diagonal or Top Entrance
+            else
             {
                 bool fromLeft = Random.value > 0.5f;
-                startX = fromLeft ? xMin - 3f : xMax + 3f;
-                endX = fromLeft ? xMax + 3f : xMin - 3f;
+                startX = fromLeft ? xMin - pad : xMax + pad;
+                endX = fromLeft ? xMax + pad : xMin - pad;
                 startY = yMax + 3f;
                 endY = Random.Range(yMin, yMax * 0.5f);
                 midY1 = (startY + endY) * 0.6f;
@@ -218,21 +192,23 @@ namespace FishShooter.Gameplay
             midY1 = Mathf.Clamp(midY1, yMin - 1f, yMax + 2f);
             midY2 = Mathf.Clamp(midY2, yMin - 1f, yMax + 2f);
 
-            int waypointsCount = 5;
-            Vector3[] path = new Vector3[waypointsCount];
-            path[0] = new Vector3(startX, startY, z);
-            path[1] = new Vector3(Mathf.Lerp(startX, endX, 0.25f), midY1, z);
-            path[2] = new Vector3(Mathf.Lerp(startX, endX, 0.50f), (midY1 + midY2) * 0.5f, z);
-            path[3] = new Vector3(Mathf.Lerp(startX, endX, 0.75f), midY2, z);
-            path[4] = new Vector3(endX, endY, z);
-
-            return path;
+            return new[]
+            {
+                new Vector3(startX, startY, z),
+                new Vector3(Mathf.Lerp(startX, endX, 0.25f), midY1, z),
+                new Vector3(Mathf.Lerp(startX, endX, 0.50f), (midY1 + midY2) * 0.5f, z),
+                new Vector3(Mathf.Lerp(startX, endX, 0.75f), midY2, z),
+                new Vector3(endX, endY, z),
+            };
         }
 
-        public void SetConfigs(List<FishSpawnConfig> configs)
-        {
-            fishConfigs = configs;
-        }
+        // ---------------- Setup ----------------
+
+        public void SetRoster(List<SpawnEntry> entries) { roster = entries; }
+
+        /// <summary>Legacy setter used by the old scene builder.</summary>
+        public void SetConfigs(List<FishSpawnConfig> configs) { fishConfigs = configs; }
+
+        public void SpawnRandomFish() => SpawnOne(false);
     }
 }
-
