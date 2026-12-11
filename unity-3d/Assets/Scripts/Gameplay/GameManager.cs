@@ -123,6 +123,7 @@ namespace FishShooter.Gameplay
             if (coins < bet) return false;
             coins -= bet;
             totalBet += bet;
+            PayoutLimits.RecordBet(bet);
             OnCoinsChanged?.Invoke(coins);
             return true;
         }

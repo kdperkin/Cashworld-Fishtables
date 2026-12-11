@@ -39,6 +39,7 @@ namespace FishShooter.Gameplay
         private static bool _loaded;
         private static string _playerDay = "", _houseDay = "", _houseWeek = "";
         private static long _playerDayWon, _houseDayPaid, _houseWeekPaid;
+        private static long _playerDayBet, _houseDayTaken, _houseWeekTaken;   // bets taken (wagers)
 
         // ---------- Time (Eastern) ----------
 
@@ -74,6 +75,9 @@ namespace FishShooter.Gameplay
             _houseDayPaid = long.TryParse(PlayerPrefs.GetString("HS_dayPaid", "0"), out var hd) ? hd : 0;
             _houseWeek = PlayerPrefs.GetString("HS_week", "");
             _houseWeekPaid = long.TryParse(PlayerPrefs.GetString("HS_weekPaid", "0"), out var hw) ? hw : 0;
+            _playerDayBet = long.TryParse(PlayerPrefs.GetString("PL_bet", "0"), out var pb) ? pb : 0;
+            _houseDayTaken = long.TryParse(PlayerPrefs.GetString("HS_dayTaken", "0"), out var ht) ? ht : 0;
+            _houseWeekTaken = long.TryParse(PlayerPrefs.GetString("HS_weekTaken", "0"), out var hwt) ? hwt : 0;
             RollPeriods();
         }
 
@@ -82,9 +86,9 @@ namespace FishShooter.Gameplay
         {
             var now = NowEastern;
             string day = DayKey(now), week = WeekKey(now);
-            if (_playerDay != day) { _playerDay = day; _playerDayWon = 0; }
-            if (_houseDay != day) { _houseDay = day; _houseDayPaid = 0; }
-            if (_houseWeek != week) { _houseWeek = week; _houseWeekPaid = 0; }
+            if (_playerDay != day) { _playerDay = day; _playerDayWon = 0; _playerDayBet = 0; }
+            if (_houseDay != day) { _houseDay = day; _houseDayPaid = 0; _houseDayTaken = 0; }
+            if (_houseWeek != week) { _houseWeek = week; _houseWeekPaid = 0; _houseWeekTaken = 0; }
         }
 
         private static void Save()
@@ -95,17 +99,21 @@ namespace FishShooter.Gameplay
             PlayerPrefs.SetString("HS_dayPaid", _houseDayPaid.ToString());
             PlayerPrefs.SetString("HS_week", _houseWeek);
             PlayerPrefs.SetString("HS_weekPaid", _houseWeekPaid.ToString());
+            PlayerPrefs.SetString("PL_bet", _playerDayBet.ToString());
+            PlayerPrefs.SetString("HS_dayTaken", _houseDayTaken.ToString());
+            PlayerPrefs.SetString("HS_weekTaken", _houseWeekTaken.ToString());
             PlayerPrefs.Save();
         }
 
         /// <summary>Clears all saved and in-memory totals. For local testing only. Not used in the live game.</summary>
         public static void ResetLocalTestState()
         {
-            foreach (var k in new[] { "PL_day", "PL_won", "HS_day", "HS_dayPaid", "HS_week", "HS_weekPaid" }) PlayerPrefs.DeleteKey(k);
+            foreach (var k in new[] { "PL_day", "PL_won", "PL_bet", "HS_day", "HS_dayPaid", "HS_dayTaken", "HS_week", "HS_weekPaid", "HS_weekTaken" }) PlayerPrefs.DeleteKey(k);
             PlayerPrefs.Save();
             _loaded = false;
             _playerDay = _houseDay = _houseWeek = "";
             _playerDayWon = _houseDayPaid = _houseWeekPaid = 0;
+            _playerDayBet = _houseDayTaken = _houseWeekTaken = 0;
         }
 
         // ---------- Public state ----------
@@ -114,6 +122,27 @@ namespace FishShooter.Gameplay
         public static long PlayerWonToday { get { Load(); RollPeriods(); return _playerDayWon; } }
 
         public static bool PlayerLockedOut => PlayerWonToday >= PlayerDailyCapCents;
+
+        /// <summary>Bets the player has placed today (cents).</summary>
+        public static long PlayerWageredToday { get { Load(); RollPeriods(); return _playerDayBet; } }
+
+        /// <summary>Player's net loss today = wagered minus won (cents). Negative means the player is ahead.</summary>
+        public static long PlayerNetLossToday { get { Load(); RollPeriods(); return _playerDayBet - _playerDayWon; } }
+
+        /// <summary>House net today = bets taken minus paid out (cents). This is the house's gross take.</summary>
+        public static long HouseNetToday { get { Load(); RollPeriods(); return _houseDayTaken - _houseDayPaid; } }
+        public static long HouseNetThisWeek { get { Load(); RollPeriods(); return _houseWeekTaken - _houseWeekPaid; } }
+
+        /// <summary>Records a bet that was taken from the player. Call with the bet amount in cents.</summary>
+        public static void RecordBet(long bet)
+        {
+            if (bet <= 0) return;
+            Load(); RollPeriods();
+            _playerDayBet += bet;
+            _houseDayTaken += bet;
+            _houseWeekTaken += bet;
+            Save();
+        }
 
         /// <summary>How much the house has paid today and this week (cents).</summary>
         public static long HousePaidToday { get { Load(); RollPeriods(); return _houseDayPaid; } }
