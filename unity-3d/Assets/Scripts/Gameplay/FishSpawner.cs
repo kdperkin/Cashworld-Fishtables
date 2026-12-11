@@ -53,6 +53,35 @@ namespace FishShooter.Gameplay
 
         private readonly List<(SpawnEntry entry, CharacterDef def)> _pool = new List<(SpawnEntry, CharacterDef)>();
 
+        public static FishSpawner Instance { get; private set; }
+
+        private void Awake()
+        {
+            Instance = this;
+        }
+
+        /// <summary>
+        /// Creates one fish of this character at a point, for a shot that has already won it.
+        /// The caller pays it out right away.
+        /// </summary>
+        public FishCreature SpawnPrize(CharacterDef d, Vector3 at)
+        {
+            if (d == null) return null;
+            GameObject prefab = null;
+            foreach (var e in roster)
+            {
+                if (e.characterId == d.Id) { prefab = e.prefab; break; }
+            }
+            if (prefab == null) return null;
+
+            var go = Instantiate(prefab, at, Quaternion.identity, transform);
+            var creature = go.GetComponent<FishCreature>();
+            if (creature == null) creature = go.AddComponent<FishCreature>();
+            creature.SetCharacter(d.Id);
+            creature.SetVariant(FishVariant.Normal);
+            return creature;
+        }
+
         private void Start()
         {
             foreach (var e in roster)

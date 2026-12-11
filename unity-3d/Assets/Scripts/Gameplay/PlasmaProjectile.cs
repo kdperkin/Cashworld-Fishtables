@@ -23,6 +23,10 @@ namespace FishShooter.Gameplay
         private Transform _target;
         private bool _hasCollided;
 
+        /// <summary>True for a paid shot whose outcome was decided when it was fired. Prize = the character it wins (null = nothing).</summary>
+        public bool HasOutcome;
+        public CharacterDef Prize;
+
         public void Fire(Vector3 direction, float damage, int betValue, float maxDistance = 999f, Transform target = null)
         {
             _direction = direction.normalized;
@@ -92,7 +96,8 @@ namespace FishShooter.Gameplay
         private void ExplodeNet(Vector3 position)
         {
             _hasCollided = true;
-            NetExplosion.Spawn(position, netRadius, _damage, _betValue);
+            if (HasOutcome) NetExplosion.SpawnForShot(position, netRadius, _betValue, Prize);
+            else NetExplosion.Spawn(position, netRadius, _damage, _betValue);
             Destroy(gameObject);
         }
     }

@@ -176,6 +176,43 @@ namespace FishShooter.Gameplay
             return Random.value < p;
         }
 
+        // ---------- Per-shot outcome ----------
+        // Each paid shot is decided once, when it is fired. Every character gets an equal share of the return,
+        // so the expected payout per shot is the RTP wherever the fish are. Aim decides how it looks, not whether it pays.
+        private static readonly Dictionary<(int, int, int), (float[] cum, CharacterDef[] defs)> _prizeCache
+            = new Dictionary<(int, int, int), (float[], CharacterDef[])>();
+
+        /// <summary>Decides what a paid shot wins. Returns the character to pay out, or null if the shot pays nothing.</summary>
+        public static CharacterDef RollShotPrize(int bet)
+        {
+            var key = (bet, ChanceLevel, (int)Odds);
+            if (!_prizeCache.TryGetValue(key, out var table))
+            {
+                var defs = new CharacterDef[GalaxyRaidPaytable.All.Length];
+                var cum = new float[defs.Length];
+                float running = 0f;
+                float share = Rtp / defs.Length;
+                for (int i = 0; i < defs.Length; i++)
+                {
+                    var d = GalaxyRaidPaytable.All[i];
+                    defs[i] = d;
+                    running += share / CappedExpectedMultiplier(d, FishVariant.Normal, bet);
+                    cum[i] = running;
+                }
+                if (running > 1f) Debug.LogWarning($"[GalaxyRaid] Prize chances add up to {running:0.00} at bet {Money(bet)}; they must stay under 1.");
+                table = (cum, defs);
+                _prizeCache[key] = table;
+            }
+
+            // Payout limits scale every chance down together, so draw against the scaled chances
+            float mult = PayoutLimits.OddsMultiplier;
+            if (mult <= 0f) return null;
+            float u = Random.value / mult;
+            for (int i = 0; i < table.cum.Length; i++)
+                if (u < table.cum[i]) return table.defs[i];
+            return null;
+        }
+
         public static float RouletteEv()
         {
             return RouletteRingChance[0] * Avg(RouletteOuter) + RouletteRingChance[1] * Avg(RouletteMiddle) + RouletteRingChance[2] * Avg(RouletteInner);

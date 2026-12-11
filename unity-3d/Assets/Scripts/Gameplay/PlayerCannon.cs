@@ -233,6 +233,10 @@ namespace FishShooter.Gameplay
             var proj = bullet.GetComponent<PlasmaProjectile>();
             proj.Fire(fireDir, currentBet * damagePerBetRatio, currentBet, fireDir.magnitude, _lockedTarget != null ? _lockedTarget.transform : null);
 
+            // The shot's outcome is decided now, before it lands. Aim only affects how it looks.
+            proj.HasOutcome = true;
+            proj.Prize = GalaxyRaidRules.RollShotPrize(currentBet);
+
             SoundManager.Instance?.PlayShoot(weapon == Weapon.MachineGun ? 1.25f : 1f);
         }
 

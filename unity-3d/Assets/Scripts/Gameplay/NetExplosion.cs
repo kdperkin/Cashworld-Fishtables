@@ -15,6 +15,8 @@ namespace FishShooter.Gameplay
         private int _betValue = 20;
         private bool _hitsDone;
         private bool _rolled;
+        private bool _prizeMode;        // true when the shot was decided up front (see SpawnForShot)
+        private CharacterDef _prize;
         private HashSet<FishCreature> _hitCreatures = new HashSet<FishCreature>();
         private MeshRenderer _renderer;
         private Material _netMaterial;
@@ -60,7 +62,16 @@ namespace FishShooter.Gameplay
 
                 // Everything inside the full net is rolled once, on the first frame.
                 // The bet is shared between everything the net touches, so one shot never pays more than RTP on average.
-                if (_hitCreatures.Count == 0 && !_rolled)
+                if (_prizeMode)
+                {
+                    // The shot was decided when it was fired. A winning shot pays its character; a losing shot pays nothing.
+                    if (!_rolled)
+                    {
+                        _rolled = true;
+                        PayPrize();
+                    }
+                }
+                else if (_hitCreatures.Count == 0 && !_rolled)
                 {
                     _rolled = true;
                     Collider[] hits = Physics.OverlapSphere(transform.position, _maxRadius);
@@ -97,6 +108,31 @@ namespace FishShooter.Gameplay
             go.transform.position = pos;
             var net = go.AddComponent<NetExplosion>();
             net.Setup(radius, damage, bet);
+        }
+
+        /// <summary>
+        /// A net from a shot that was decided when it was fired. prize = the character it wins, or null if it wins nothing.
+        /// </summary>
+        public static void SpawnForShot(Vector3 pos, float radius, int bet, CharacterDef prize)
+        {
+            var go = new GameObject("NetExplosion");
+            go.transform.position = pos;
+            var net = go.AddComponent<NetExplosion>();
+            net.Setup(radius, 0f, bet);
+            net._prizeMode = true;
+            net._prize = prize;
+        }
+
+        private void PayPrize()
+        {
+            if (_prize == null) return;   // a losing shot: nothing is caught
+            var fish = FishSpawner.Instance != null ? FishSpawner.Instance.SpawnPrize(_prize, transform.position) : null;
+            if (fish == null)
+            {
+                Debug.LogWarning($"[GalaxyRaid] No prefab for {_prize.Name}; this winning shot could not be paid.");
+                return;
+            }
+            fish.Capture(_betValue, CaptureSource.Player);
         }
     }
 }
