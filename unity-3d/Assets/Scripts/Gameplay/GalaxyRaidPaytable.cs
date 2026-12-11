@@ -27,6 +27,8 @@ namespace FishShooter.Gameplay
         public SpecialKind Special;
         public CharacterTier Tier;
         public float Weight;              // spawn chance (relative)
+        public float ReturnShare = 1f;    // share of the return this character gets, relative to the others.
+                                          // 1 = equal share. 2 = twice the share, so it pays out about twice as often.
         public float Size;                // on-screen size (world units)
         public float Speed;
         public float Yaw;                 // turns the model to face its swim direction

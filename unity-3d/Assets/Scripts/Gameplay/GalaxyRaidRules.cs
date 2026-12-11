@@ -191,11 +191,14 @@ namespace FishShooter.Gameplay
                 var defs = new CharacterDef[GalaxyRaidPaytable.All.Length];
                 var cum = new float[defs.Length];
                 float running = 0f;
-                float share = Rtp / defs.Length;
+                // Each character's share of the return, set per character (ReturnShare). Equal shares by default.
+                float totalShare = 0f;
+                foreach (var d in GalaxyRaidPaytable.All) totalShare += Mathf.Max(0f, d.ReturnShare);
                 for (int i = 0; i < defs.Length; i++)
                 {
                     var d = GalaxyRaidPaytable.All[i];
                     defs[i] = d;
+                    float share = Rtp * Mathf.Max(0f, d.ReturnShare) / Mathf.Max(0.0001f, totalShare);
                     running += share / CappedExpectedMultiplier(d, FishVariant.Normal, bet);
                     cum[i] = running;
                 }

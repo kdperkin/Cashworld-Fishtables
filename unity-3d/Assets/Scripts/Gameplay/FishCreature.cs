@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using FishShooter.Audio;
+using TMPro;
 
 namespace FishShooter.Gameplay
 {
@@ -79,6 +80,61 @@ namespace FishShooter.Gameplay
         {
             characterId = id;
             _def = GalaxyRaidPaytable.Get(id);
+            BuildValueTag();
+        }
+
+        // ---------------- Value tag ----------------
+        // A small label above each character showing its points (x bet), so valuable characters are easy to spot.
+
+        private TextMeshPro _tag;
+        private const float TagWorldScale = 0.35f;
+
+        private void BuildValueTag()
+        {
+            if (_tag != null) Destroy(_tag.gameObject);
+            if (Def == null) return;
+
+            var go = new GameObject("ValueTag");
+            go.transform.SetParent(transform, false);
+            _tag = go.AddComponent<TextMeshPro>();
+            _tag.alignment = TextAlignmentOptions.Center;
+            _tag.fontSize = 6f;
+            _tag.fontStyle = FontStyles.Bold;
+            _tag.enableWordWrapping = false;
+            _tag.outlineWidth = 0.2f;
+            _tag.outlineColor = Color.black;
+            _tag.text = Def.IsSpecial ? "BONUS" : ValueText(Def);
+            _tag.color = Color.Lerp(Def.Glow, Color.white, 0.5f);
+
+            // Place the label just above the top of the model (in local units)
+            float topLocal = 1.5f;
+            if (_renderers != null)
+            {
+                bool any = false;
+                Bounds b = new Bounds(transform.position, Vector3.zero);
+                foreach (var r in _renderers)
+                {
+                    if (r == null || r.gameObject == go) continue;
+                    if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+                }
+                if (any) topLocal = transform.InverseTransformPoint(new Vector3(b.center.x, b.max.y, b.center.z)).y + 0.4f;
+            }
+            go.transform.localPosition = new Vector3(0f, topLocal, 0f);
+        }
+
+        private static string ValueText(CharacterDef d)
+        {
+            int lo = d.MinPoints(GalaxyRaidRules.Odds), hi = d.MaxPoints(GalaxyRaidRules.Odds);
+            return hi > lo ? $"x{lo}-{hi}" : $"x{lo}";
+        }
+
+        private void LateUpdate()
+        {
+            if (_tag == null || !_tag.gameObject.activeSelf) return;
+            var cam = Camera.main;
+            if (cam != null) _tag.transform.rotation = cam.transform.rotation;   // always readable
+            // Keep the label the same size on screen even though the fish itself is scaled
+            _tag.transform.localScale = Vector3.one * (TagWorldScale / Mathf.Max(0.0001f, transform.lossyScale.x));
         }
 
         public void SetVariant(FishVariant variant)
@@ -124,6 +180,7 @@ namespace FishShooter.Gameplay
             if (_isDead) return 0;
             _isDead = true;
             Active.Remove(this);
+            if (_tag != null) _tag.gameObject.SetActive(false);   // hide the value once it is caught
 
             int points = Def != null ? (Def.IsSpecial ? 0 : GalaxyRaidRules.RollPoints(Def)) : baseRewardMultiplier;
 
