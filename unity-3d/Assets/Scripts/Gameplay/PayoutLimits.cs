@@ -33,6 +33,41 @@ namespace FishShooter.Gameplay
         public const string FrontPolicy =
             "Winnings limit: $500 per player per day. Redeem anytime. Play resumes the next day.";
 
+        /// <summary>
+        /// How the house caps work. Fixed: the $1,000/day and $3,000/week caps are flat.
+        /// ScaleWithPlay: the house budget grows with what players wager (budget = wagers x RTP),
+        /// and the $1,000/$3,000 numbers become maximums.
+        /// Set by the admin section on the server. Local test value is stored in PlayerPrefs.
+        /// </summary>
+        public enum HouseCapMode { Fixed, ScaleWithPlay }
+
+        /// <summary>Floor for a scaled budget, so the first bets of a day can still pay out.</summary>
+        public const long MinScaledBudgetCents = 5000;   // $50
+
+        private static HouseCapMode _mode = HouseCapMode.Fixed;
+        private static bool _modeLoaded;
+
+        public static HouseCapMode Mode
+        {
+            get
+            {
+                if (!_modeLoaded)
+                {
+                    _modeLoaded = true;
+                    try { _mode = PlayerPrefs.GetString("HS_mode", "Fixed") == "ScaleWithPlay" ? HouseCapMode.ScaleWithPlay : HouseCapMode.Fixed; }
+                    catch { _mode = HouseCapMode.Fixed; }
+                }
+                return _mode;
+            }
+            set
+            {
+                _mode = value;
+                _modeLoaded = true;
+                PlayerPrefs.SetString("HS_mode", value.ToString());
+                PlayerPrefs.Save();
+            }
+        }
+
         /// <summary>Fired once, when a player reaches their daily cap.</summary>
         public static event Action OnPlayerLockedOut;
 
@@ -162,6 +197,23 @@ namespace FishShooter.Gameplay
         /// The house's target payout for today: the daily cap, or an even share of the weekly
         /// budget on weekdays (whichever is smaller).
         /// </summary>
+        /// <summary>Today's house payout budget (cents). Fixed: the daily cap. Scaled: wagers today x RTP, up to the cap.</summary>
+        private static long DailyBudgetCents()
+        {
+            if (Mode == HouseCapMode.Fixed) return HouseDailyCapCents;
+            long scaled = (long)(_houseDayTaken * GalaxyRaidRules.Rtp);
+            return Math.Max(MinScaledBudgetCents, Math.Min(HouseDailyCapCents, scaled));
+        }
+
+        /// <summary>This week's house payout budget (cents). Same rule as the daily budget, using the weekly reserve cap.</summary>
+        private static long WeeklyBudgetCents(DateTime eastern)
+        {
+            long cap = EffectiveWeeklyCapCents(eastern);
+            if (Mode == HouseCapMode.Fixed) return cap;
+            long scaled = (long)(_houseWeekTaken * GalaxyRaidRules.Rtp);
+            return Math.Max(MinScaledBudgetCents, Math.Min(cap, scaled));
+        }
+
         private static long DailyTargetCents(DateTime eastern)
         {
             bool weekend = eastern.DayOfWeek == DayOfWeek.Saturday || eastern.DayOfWeek == DayOfWeek.Sunday;
@@ -187,11 +239,14 @@ namespace FishShooter.Gameplay
             {
                 Load(); RollPeriods();
                 var now = NowEastern;
-                float dayUse = (float)_houseDayPaid / HouseDailyCapCents;
-                float weekUse = (float)_houseWeekPaid / EffectiveWeeklyCapCents(now);
+                float dayUse = (float)_houseDayPaid / DailyBudgetCents();
+                float weekUse = (float)_houseWeekPaid / WeeklyBudgetCents(now);
                 float used = Mathf.Max(dayUse, weekUse);
-                // Full odds until half the limit is used, then ramp down to zero at the limit
-                float limitFactor = Mathf.Clamp01((1f - used) / 0.5f);
+                // Fixed mode: full odds until half the limit is used, then ramp down to zero at the limit.
+                // Scaled mode: the budget already follows wagers, so the limit is enforced by Allow() instead.
+                float limitFactor = Mode == HouseCapMode.ScaleWithPlay
+                    ? 1f
+                    : Mathf.Clamp01((1f - used) / 0.5f);
                 return limitFactor * PaceMultiplier(now);
             }
         }
@@ -204,8 +259,8 @@ namespace FishShooter.Gameplay
             Load(); RollPeriods();
             if (amount <= 0) return 0;
             long playerRoom = PlayerLockedOut ? 0 : Math.Max(0, PlayerDailyCapCents - _playerDayWon);
-            long dayRoom = Math.Max(0, HouseDailyCapCents - _houseDayPaid);
-            long weekRoom = Math.Max(0, EffectiveWeeklyCapCents(NowEastern) - _houseWeekPaid);
+            long dayRoom = Math.Max(0, DailyBudgetCents() - _houseDayPaid);
+            long weekRoom = Math.Max(0, WeeklyBudgetCents(NowEastern) - _houseWeekPaid);
             return Math.Min(amount, Math.Min(playerRoom, Math.Min(dayRoom, weekRoom)));
         }
 
