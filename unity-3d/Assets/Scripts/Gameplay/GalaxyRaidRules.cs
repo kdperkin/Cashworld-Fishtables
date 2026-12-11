@@ -171,7 +171,8 @@ namespace FishShooter.Gameplay
         /// <summary>Catch roll for one character. sharedHits = how many characters the same net touched. bet is in cents.</summary>
         public static bool RollCapture(CharacterDef d, FishVariant v, int sharedHits, int bet)
         {
-            float p = Rtp / (CappedExpectedMultiplier(d, v, bet) * Mathf.Max(1, sharedHits));
+            // OddsMultiplier drops toward 0 as the house nears its daily or weekly payout limit
+            float p = Rtp / (CappedExpectedMultiplier(d, v, bet) * Mathf.Max(1, sharedHits)) * PayoutLimits.OddsMultiplier;
             return Random.value < p;
         }
 

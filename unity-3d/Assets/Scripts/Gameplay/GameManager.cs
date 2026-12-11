@@ -84,6 +84,19 @@ namespace FishShooter.Gameplay
             OnCoinsChanged?.Invoke(coins);
             OnBetChanged?.Invoke(CurrentBet);
             OnComboChanged?.Invoke(0, 0f);
+            PayoutLimits.OnPlayerLockedOut += ShowCongratulations;
+        }
+
+        private void OnDestroy()
+        {
+            PayoutLimits.OnPlayerLockedOut -= ShowCongratulations;
+        }
+
+        private void ShowCongratulations()
+        {
+            // Local test: the real game sends the player to the redeem page here
+            RaidBanner.Show("CONGRATULATIONS! YOU REACHED TODAY'S $500 LIMIT. REDEEM YOUR BALANCE.", new Color(1f, 0.85f, 0.2f), 6f);
+            Debug.Log("[GalaxyRaid] Player reached the $500 daily limit. Send to the redeem page.");
         }
 
         // ---------- Payout pacing ----------
@@ -99,6 +112,11 @@ namespace FishShooter.Gameplay
         public bool TrySpendBet()
         {
             _shotPaidCents = 0;
+            if (PayoutLimits.PlayerLockedOut)
+            {
+                RaidBanner.Show("DAILY LIMIT REACHED. REDEEM YOUR BALANCE. PLAY RESUMES TOMORROW", new Color(1f, 0.6f, 0.2f), 3f);
+                return false;
+            }
             if (BonusModes.FreePlay) return true;
             int bet = CurrentBet;
             if (coins < bet) return false;
@@ -123,6 +141,11 @@ namespace FishShooter.Gameplay
             if (amount <= 0) return;
             // Hard limit: no single payment above the per-catch cap (feature and bonus totals included)
             amount = Math.Min(amount, GalaxyRaidRules.MaxPayoutPerCatchCents);
+            // Daily player cap and house daily/weekly caps. Anything beyond these is not paid.
+            amount = PayoutLimits.Allow(amount);
+            if (amount <= 0) return;
+            PayoutLimits.Record(amount);
+
             long room = Math.Max(0, GalaxyRaidRules.MaxPayoutPerShotCents - _shotPaidCents);
             long direct = Math.Min(amount, room);
             long overflow = amount - direct;

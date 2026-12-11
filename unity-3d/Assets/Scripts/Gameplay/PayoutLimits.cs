@@ -1,0 +1,139 @@
+using System;
+using UnityEngine;
+
+namespace FishShooter.Gameplay
+{
+    /// <summary>
+    /// Payout limits for CashWorld: Galaxy Raid.
+    ///   PLAYER  : winnings capped at $500 per day. Reaching it locks the player out until the next day.
+    ///             Any balance left over rolls into the next day.
+    ///   HOUSE   : payouts capped at $1,000 per day and $3,000 per week. As the house nears a limit,
+    ///             the catch odds drop so the house pays less for the rest of the period.
+    /// Days reset at midnight America/New_York. Weeks start Monday.
+    ///
+    /// This is the local version for testing in Unity. The live game must enforce these totals on the server,
+    /// because only the server sees every player's totals.
+    /// </summary>
+    public static class PayoutLimits
+    {
+        public const long PlayerDailyCapCents = 50000;    // $500 per player per day
+        public const long HouseDailyCapCents = 100000;    // $1,000 per day, all players
+        public const long HouseWeeklyCapCents = 300000;   // $3,000 per week, all players
+
+        /// <summary>Fired once, when a player reaches their daily cap.</summary>
+        public static event Action OnPlayerLockedOut;
+
+        private static bool _loaded;
+        private static string _playerDay = "", _houseDay = "", _houseWeek = "";
+        private static long _playerDayWon, _houseDayPaid, _houseWeekPaid;
+
+        // ---------- Time (Eastern) ----------
+
+        private static TimeZoneInfo Eastern()
+        {
+            try { return TimeZoneInfo.FindSystemTimeZoneById("America/New_York"); }
+            catch
+            {
+                try { return TimeZoneInfo.FindSystemTimeZoneById("Eastern Standard Time"); }
+                catch { return TimeZoneInfo.Utc; }
+            }
+        }
+
+        private static DateTime NowEastern => TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Eastern());
+
+        private static string DayKey(DateTime eastern) => eastern.ToString("yyyy-MM-dd");
+
+        private static string WeekKey(DateTime eastern)
+        {
+            int sinceMonday = ((int)eastern.DayOfWeek + 6) % 7;   // Monday = 0 ... Sunday = 6
+            return eastern.Date.AddDays(-sinceMonday).ToString("yyyy-MM-dd");
+        }
+
+        // ---------- Storage (local test; replace with server calls) ----------
+
+        private static void Load()
+        {
+            if (_loaded) return;
+            _loaded = true;
+            _playerDay = PlayerPrefs.GetString("PL_day", "");
+            _playerDayWon = long.TryParse(PlayerPrefs.GetString("PL_won", "0"), out var pw) ? pw : 0;
+            _houseDay = PlayerPrefs.GetString("HS_day", "");
+            _houseDayPaid = long.TryParse(PlayerPrefs.GetString("HS_dayPaid", "0"), out var hd) ? hd : 0;
+            _houseWeek = PlayerPrefs.GetString("HS_week", "");
+            _houseWeekPaid = long.TryParse(PlayerPrefs.GetString("HS_weekPaid", "0"), out var hw) ? hw : 0;
+            RollPeriods();
+        }
+
+        /// <summary>Starts fresh counters when the Eastern day or week has changed.</summary>
+        private static void RollPeriods()
+        {
+            var now = NowEastern;
+            string day = DayKey(now), week = WeekKey(now);
+            if (_playerDay != day) { _playerDay = day; _playerDayWon = 0; }
+            if (_houseDay != day) { _houseDay = day; _houseDayPaid = 0; }
+            if (_houseWeek != week) { _houseWeek = week; _houseWeekPaid = 0; }
+        }
+
+        private static void Save()
+        {
+            PlayerPrefs.SetString("PL_day", _playerDay);
+            PlayerPrefs.SetString("PL_won", _playerDayWon.ToString());
+            PlayerPrefs.SetString("HS_day", _houseDay);
+            PlayerPrefs.SetString("HS_dayPaid", _houseDayPaid.ToString());
+            PlayerPrefs.SetString("HS_week", _houseWeek);
+            PlayerPrefs.SetString("HS_weekPaid", _houseWeekPaid.ToString());
+            PlayerPrefs.Save();
+        }
+
+        // ---------- Public state ----------
+
+        /// <summary>Winnings the player has today (cents).</summary>
+        public static long PlayerWonToday { get { Load(); RollPeriods(); return _playerDayWon; } }
+
+        public static bool PlayerLockedOut => PlayerWonToday >= PlayerDailyCapCents;
+
+        /// <summary>How much the house has paid today and this week (cents).</summary>
+        public static long HousePaidToday { get { Load(); RollPeriods(); return _houseDayPaid; } }
+        public static long HousePaidThisWeek { get { Load(); RollPeriods(); return _houseWeekPaid; } }
+
+        /// <summary>1 = normal odds. Drops toward 0 as the house nears its daily or weekly limit.</summary>
+        public static float OddsMultiplier
+        {
+            get
+            {
+                Load(); RollPeriods();
+                float dayUse = (float)_houseDayPaid / HouseDailyCapCents;
+                float weekUse = (float)_houseWeekPaid / HouseWeeklyCapCents;
+                float used = Mathf.Max(dayUse, weekUse);
+                // Full odds until half the limit is used, then ramp down to zero at the limit
+                return Mathf.Clamp01((1f - used) / 0.5f);
+            }
+        }
+
+        // ---------- Applying limits ----------
+
+        /// <summary>The most that can be paid right now for a win of this size (cents).</summary>
+        public static long Allow(long amount)
+        {
+            Load(); RollPeriods();
+            if (amount <= 0) return 0;
+            long playerRoom = PlayerLockedOut ? 0 : Math.Max(0, PlayerDailyCapCents - _playerDayWon);
+            long dayRoom = Math.Max(0, HouseDailyCapCents - _houseDayPaid);
+            long weekRoom = Math.Max(0, HouseWeeklyCapCents - _houseWeekPaid);
+            return Math.Min(amount, Math.Min(playerRoom, Math.Min(dayRoom, weekRoom)));
+        }
+
+        /// <summary>Records a payout that was made. Call with the amount actually paid.</summary>
+        public static void Record(long paid)
+        {
+            if (paid <= 0) return;
+            Load(); RollPeriods();
+            bool wasLocked = PlayerLockedOut;
+            _playerDayWon += paid;
+            _houseDayPaid += paid;
+            _houseWeekPaid += paid;
+            Save();
+            if (!wasLocked && PlayerLockedOut) OnPlayerLockedOut?.Invoke();
+        }
+    }
+}
