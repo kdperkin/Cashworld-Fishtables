@@ -95,8 +95,8 @@ namespace FishShooter.Gameplay
         private void ShowCongratulations()
         {
             // Local test: the real game sends the player to the redeem page here
-            RaidBanner.Show("YOU REACHED TODAY'S $500 WINNINGS LIMIT. REDEEM YOUR BALANCE. PLAY RESUMES TOMORROW.", new Color(1f, 0.85f, 0.2f), 6f);
-            Debug.Log("[GalaxyRaid] Player reached the $500 daily limit. Send to the redeem page.");
+            RaidBanner.Show($"YOU REACHED TODAY'S {GalaxyRaidRules.Money(PayoutLimits.PlayerDailyCapCents)} WINNINGS LIMIT. REDEEM YOUR BALANCE. PLAY RESUMES TOMORROW.", new Color(1f, 0.85f, 0.2f), 6f);
+            Debug.Log($"[GalaxyRaid] Player reached the {GalaxyRaidRules.Money(PayoutLimits.PlayerDailyCapCents)} daily limit. Send to the redeem page.");
         }
 
         // ---------- Payout pacing ----------

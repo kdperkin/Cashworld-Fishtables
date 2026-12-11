@@ -16,7 +16,21 @@ namespace FishShooter.Gameplay
     /// </summary>
     public static class PayoutLimits
     {
-        public const long PlayerDailyCapCents = 50000;    // $500 per player per day
+        // Per-player daily winnings cap depends on the house cap mode
+        public const long PlayerDailyCapFixedCents = 50000;       // $500 per player per day (Fixed)
+        public const long PlayerDailyCapScaledCents = 100000;     // $1,000 per player per day (ScaleWithPlay)
+        public const long PlayerDailyCapUnlimitedCents = 500000;  // $5,000 per player per day (Unlimited)
+
+        /// <summary>The per-player daily winnings cap in effect for the current house cap mode.</summary>
+        public static long PlayerDailyCapCents
+        {
+            get
+            {
+                if (Mode == HouseCapMode.ScaleWithPlay) return PlayerDailyCapScaledCents;
+                if (Mode == HouseCapMode.Unlimited) return PlayerDailyCapUnlimitedCents;
+                return PlayerDailyCapFixedCents;
+            }
+        }
         public const long HouseDailyCapCents = 100000;    // $1,000 per day, all players
         public const long HouseWeeklyCapCents = 300000;   // $3,000 per week, all players
 
@@ -25,13 +39,24 @@ namespace FishShooter.Gameplay
         public const float WeeklyReserveShare = 0.80f;
 
         // Disclosure shown to players. The redeem page and the front-of-game policy use these lines.
-        public const string RedeemNotice =
-            "You can win up to $500 per player per day. Once you reach it, you can redeem your balance, " +
-            "and play resumes the next day with your remaining balance. " +
-            "House payout limits: $1,000 per day and $3,000 per week, shared by all players. " +
-            "Days reset at midnight Eastern time (America/New_York).";
-        public const string FrontPolicy =
-            "Winnings limit: $500 per player per day. Redeem anytime. Play resumes the next day.";
+        public static string RedeemNotice
+        {
+            get
+            {
+                string house = Mode == HouseCapMode.Fixed
+                    ? "House payout limits: $1,000 per day and $3,000 per week, shared by all players. "
+                    : Mode == HouseCapMode.ScaleWithPlay
+                        ? "House payout limits: $5,000 per day and $15,000 per week, shared by all players. "
+                        : "";
+                return $"You can win up to {GalaxyRaidRules.Money(PlayerDailyCapCents)} per player per day. " +
+                       "Once you reach it, you can redeem your balance, and play resumes the next day with your remaining balance. " +
+                       house +
+                       "Days reset at midnight Eastern time (America/New_York).";
+            }
+        }
+
+        public static string FrontPolicy =>
+            $"Winnings limit: {GalaxyRaidRules.Money(PlayerDailyCapCents)} per player per day. Redeem anytime. Play resumes the next day.";
 
         /// <summary>
         /// How the house caps work. Fixed: the $1,000/day and $3,000/week caps are flat.
