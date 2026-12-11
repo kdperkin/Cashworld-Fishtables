@@ -39,10 +39,15 @@ namespace FishShooter.Gameplay
         /// and the $1,000/$3,000 numbers become maximums.
         /// Set by the admin section on the server. Local test value is stored in PlayerPrefs.
         /// </summary>
-        public enum HouseCapMode { Fixed, ScaleWithPlay }
+        public enum HouseCapMode { Fixed, ScaleWithPlay, Unlimited }
 
         /// <summary>Floor for a scaled budget, so the first bets of a day can still pay out.</summary>
         public const long MinScaledBudgetCents = 5000;   // $50
+        /// <summary>Maximums used in ScaleWithPlay mode.</summary>
+        public const long ScaledDailyMaxCents = 500000;    // $5,000 per day
+        public const long ScaledWeeklyMaxCents = 1500000;  // $15,000 per week (assumed 3x the daily max)
+        /// <summary>Stand-in for "no limit" in Unlimited mode.</summary>
+        public const long UnlimitedCents = long.MaxValue / 4;
 
         private static HouseCapMode _mode = HouseCapMode.Fixed;
         private static bool _modeLoaded;
@@ -54,7 +59,13 @@ namespace FishShooter.Gameplay
                 if (!_modeLoaded)
                 {
                     _modeLoaded = true;
-                    try { _mode = PlayerPrefs.GetString("HS_mode", "Fixed") == "ScaleWithPlay" ? HouseCapMode.ScaleWithPlay : HouseCapMode.Fixed; }
+                    try
+                    {
+                        string saved = PlayerPrefs.GetString("HS_mode", "Fixed");
+                        _mode = saved == "ScaleWithPlay" ? HouseCapMode.ScaleWithPlay
+                              : saved == "Unlimited" ? HouseCapMode.Unlimited
+                              : HouseCapMode.Fixed;
+                    }
                     catch { _mode = HouseCapMode.Fixed; }
                 }
                 return _mode;
@@ -189,8 +200,10 @@ namespace FishShooter.Gameplay
         /// </summary>
         private static long EffectiveWeeklyCapCents(DateTime eastern)
         {
+            if (Mode == HouseCapMode.Unlimited) return UnlimitedCents;
+            long baseCap = Mode == HouseCapMode.ScaleWithPlay ? ScaledWeeklyMaxCents : HouseWeeklyCapCents;
             bool weekend = eastern.DayOfWeek == DayOfWeek.Saturday || eastern.DayOfWeek == DayOfWeek.Sunday;
-            return weekend ? HouseWeeklyCapCents : (long)(HouseWeeklyCapCents * WeeklyReserveShare);
+            return weekend ? baseCap : (long)(baseCap * WeeklyReserveShare);
         }
 
         /// <summary>
@@ -201,15 +214,16 @@ namespace FishShooter.Gameplay
         private static long DailyBudgetCents()
         {
             if (Mode == HouseCapMode.Fixed) return HouseDailyCapCents;
+            if (Mode == HouseCapMode.Unlimited) return UnlimitedCents;
             long scaled = (long)(_houseDayTaken * GalaxyRaidRules.Rtp);
-            return Math.Max(MinScaledBudgetCents, Math.Min(HouseDailyCapCents, scaled));
+            return Math.Max(MinScaledBudgetCents, Math.Min(ScaledDailyMaxCents, scaled));
         }
 
         /// <summary>This week's house payout budget (cents). Same rule as the daily budget, using the weekly reserve cap.</summary>
         private static long WeeklyBudgetCents(DateTime eastern)
         {
             long cap = EffectiveWeeklyCapCents(eastern);
-            if (Mode == HouseCapMode.Fixed) return cap;
+            if (Mode == HouseCapMode.Fixed || Mode == HouseCapMode.Unlimited) return cap;
             long scaled = (long)(_houseWeekTaken * GalaxyRaidRules.Rtp);
             return Math.Max(MinScaledBudgetCents, Math.Min(cap, scaled));
         }
@@ -228,7 +242,7 @@ namespace FishShooter.Gameplay
         {
             double dayFraction = eastern.TimeOfDay.TotalSeconds / 86400.0;
             double allowedByNow = DailyTargetCents(eastern) * dayFraction * 1.10 + 2500;
-            if (_houseDayPaid <= allowedByNow) return 1f;
+            if (Mode == HouseCapMode.Unlimited || _houseDayPaid <= allowedByNow) return 1f;
             return Mathf.Clamp((float)(allowedByNow / _houseDayPaid), 0.25f, 1f);
         }
 
@@ -244,9 +258,9 @@ namespace FishShooter.Gameplay
                 float used = Mathf.Max(dayUse, weekUse);
                 // Fixed mode: full odds until half the limit is used, then ramp down to zero at the limit.
                 // Scaled mode: the budget already follows wagers, so the limit is enforced by Allow() instead.
-                float limitFactor = Mode == HouseCapMode.ScaleWithPlay
-                    ? 1f
-                    : Mathf.Clamp01((1f - used) / 0.5f);
+                float limitFactor = Mode == HouseCapMode.Fixed
+                    ? Mathf.Clamp01((1f - used) / 0.5f)
+                    : 1f;
                 return limitFactor * PaceMultiplier(now);
             }
         }
