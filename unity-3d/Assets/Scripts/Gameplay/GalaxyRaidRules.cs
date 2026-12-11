@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace FishShooter.Gameplay
@@ -23,6 +24,9 @@ namespace FishShooter.Gameplay
         // and released evenly over the next PayoutReleaseSeconds, so big wins arrive as a steady rotation.
         public const long MaxPayoutPerShotCents = 20000;   // $200.00 per shot
         public const float PayoutReleaseSeconds = 20f;     // queued overflow is paid out over 20 seconds
+
+        // No single catch can pay more than this. Hit odds are adjusted for each bet size so the return stays at the RTP.
+        public const long MaxPayoutPerCatchCents = 50000;  // $500.00 per catch
 
         /// <summary>Formats cents as dollars, e.g. 1240 -> "$12.40".</summary>
         public static string Money(long cents)
@@ -104,9 +108,70 @@ namespace FishShooter.Gameplay
             return Mathf.Max(1f, baseEv);
         }
 
-        public static bool RollCapture(CharacterDef d, FishVariant v, int sharedHits)
+        private static readonly Dictionary<(string, int, FishVariant, int), float> _capEvCache = new Dictionary<(string, int, FishVariant, int), float>();
+
+        private static float SpecialBaseEv(CharacterDef d)
         {
-            float p = Rtp / (ExpectedPoints(d, v) * Mathf.Max(1, sharedHits));
+            switch (d.Special)
+            {
+                case SpecialKind.SupernovaBomb:   return 60f;
+                case SpecialKind.LaserBeam:       return 70f;
+                case SpecialKind.BreakingDrill:   return 70f;
+                case SpecialKind.JackpotRoulette: return RouletteEv();
+                case SpecialKind.ThunderDragon:   return 300f;
+                default:                          return 10f;
+            }
+        }
+
+        /// <summary>
+        /// Expected payout of one catch, in multiples of the bet, with the per-catch cap applied.
+        /// Because the cap is in dollars, a $100 bet hits the cap at 5x while a $1 bet hits it at 500x,
+        /// so the odds are worked out for each bet size.
+        /// </summary>
+        public static float CappedExpectedMultiplier(CharacterDef d, FishVariant v, int bet)
+        {
+            if (d == null) return 10f;
+            var key = (d.Id, (int)Odds, v, bet);
+            if (_capEvCache.TryGetValue(key, out float cached)) return cached;
+
+            float k = Mathf.Max(1f, MaxPayoutPerCatchCents / (float)Mathf.Max(1, bet)); // the cap, in multiples of the bet
+            float ev;
+            if (d.IsSpecial)
+            {
+                ev = Mathf.Min(SpecialBaseEv(d), k);
+            }
+            else
+            {
+                int lo = d.MinPoints(Odds), hi = d.MaxPoints(Odds);
+                const int steps = 64;
+                float sum = 0f;
+                for (int i = 0; i < steps; i++)
+                {
+                    float t = (i + 0.5f) / steps;                      // quantiles of the low-leaning roll
+                    float pts = hi <= lo ? lo : Mathf.Round(Mathf.Lerp(lo, hi, t * t));
+                    float plain = Mathf.Min(pts, k);
+                    if (d.PowerUp)
+                    {
+                        float awakenSum = 0f;
+                        foreach (var m in AwakenMultipliers) awakenSum += Mathf.Min(pts * m, k);
+                        plain = (1f - PowerUpChance) * plain + PowerUpChance * (awakenSum / AwakenMultipliers.Length);
+                    }
+                    sum += plain;
+                }
+                ev = sum / steps;
+            }
+
+            if (v == FishVariant.Lightning) ev += 55f;   // chain of 4-10 small/medium catches (each capped on its own)
+            else if (v == FishVariant.Vortex) ev *= 3.5f;
+            ev = Mathf.Max(0.01f, ev);
+            _capEvCache[key] = ev;
+            return ev;
+        }
+
+        /// <summary>Catch roll for one character. sharedHits = how many characters the same net touched. bet is in cents.</summary>
+        public static bool RollCapture(CharacterDef d, FishVariant v, int sharedHits, int bet)
+        {
+            float p = Rtp / (CappedExpectedMultiplier(d, v, bet) * Mathf.Max(1, sharedHits));
             return Random.value < p;
         }
 

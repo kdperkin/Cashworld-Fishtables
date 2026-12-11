@@ -121,6 +121,8 @@ namespace FishShooter.Gameplay
         public void AddWinnings(long amount, FishCreature fish)
         {
             if (amount <= 0) return;
+            // Hard limit: no single payment above the per-catch cap (feature and bonus totals included)
+            amount = Math.Min(amount, GalaxyRaidRules.MaxPayoutPerCatchCents);
             long room = Math.Max(0, GalaxyRaidRules.MaxPayoutPerShotCents - _shotPaidCents);
             long direct = Math.Min(amount, room);
             long overflow = amount - direct;

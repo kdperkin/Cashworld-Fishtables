@@ -111,7 +111,7 @@ namespace FishShooter.Gameplay
             _flashCoroutine = StartCoroutine(HitFlashRoutine());
 
             bool caught = Def != null
-                ? GalaxyRaidRules.RollCapture(Def, Variant, sharedHits)
+                ? GalaxyRaidRules.RollCapture(Def, Variant, sharedHits, bet)
                 : UnityEngine.Random.value < GalaxyRaidRules.Rtp / (Mathf.Max(1, baseRewardMultiplier) * Mathf.Max(1, sharedHits));
 
             if (caught) Capture(bet, CaptureSource.Player);
@@ -135,8 +135,9 @@ namespace FishShooter.Gameplay
             }
 
             // bet is in cents, so win is in cents: $2.00 bet x 20 = $40.00.
-            // GameManager applies the per-shot cap and queues any overflow for paced payout.
+            // No catch pays more than the per-catch cap ($500). GameManager then applies the per-shot cap and paces the rest.
             long win = (long)points * Mathf.Max(1, bet) * Mathf.Max(1, multiplier) * awaken;
+            win = System.Math.Min(win, GalaxyRaidRules.MaxPayoutPerCatchCents);
             if (win > 0) GameManager.Instance?.AddWinnings(win, this);
             if (IsBoss || win >= (long)bet * 50) SoundManager.Instance?.PlayCatch(true);
             else if (win > 0) SoundManager.Instance?.PlayCatch(false);
