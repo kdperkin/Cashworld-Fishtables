@@ -95,13 +95,14 @@ namespace FishShooter.Gameplay
         private void ShowCongratulations()
         {
             // Local test: the real game sends the player to the redeem page here
-            RaidBanner.Show("CONGRATULATIONS! YOU REACHED TODAY'S $500 LIMIT. REDEEM YOUR BALANCE.", new Color(1f, 0.85f, 0.2f), 6f);
+            RaidBanner.Show("YOU REACHED TODAY'S $500 WINNINGS LIMIT. REDEEM YOUR BALANCE. PLAY RESUMES TOMORROW.", new Color(1f, 0.85f, 0.2f), 6f);
             Debug.Log("[GalaxyRaid] Player reached the $500 daily limit. Send to the redeem page.");
         }
 
         // ---------- Payout pacing ----------
         // Each shot has a budget of MaxPayoutPerShotCents paid directly.
         // Anything above that waits in a queue and is released evenly over PayoutReleaseSeconds.
+        public const long BigWinCents = 5000;   // $50 and up gets the BIG WIN celebration
         private long _shotPaidCents;   // paid directly during the current shot
         private long _queuedCents;     // waiting to be released
 
@@ -114,7 +115,7 @@ namespace FishShooter.Gameplay
             _shotPaidCents = 0;
             if (PayoutLimits.PlayerLockedOut)
             {
-                RaidBanner.Show("DAILY LIMIT REACHED. REDEEM YOUR BALANCE. PLAY RESUMES TOMORROW", new Color(1f, 0.6f, 0.2f), 3f);
+                RaidBanner.Show("DAILY WINNINGS LIMIT REACHED. REDEEM YOUR BALANCE. PLAY RESUMES TOMORROW.", new Color(1f, 0.6f, 0.2f), 3f);
                 return false;
             }
             if (BonusModes.FreePlay) return true;
@@ -162,6 +163,13 @@ namespace FishShooter.Gameplay
             if (direct > 0) CreditNow(direct);
             if (overflow > 0) Debug.Log($"[GalaxyRaid] {GalaxyRaidRules.Money(overflow)} queued, paid over {GalaxyRaidRules.PayoutReleaseSeconds:0}s.");
             SoundManager.Instance?.PlayCoin();
+
+            // Big wins get their own celebration. Boss catches already show their own banner.
+            if (amount >= BigWinCents && (fish == null || !fish.IsBoss))
+            {
+                RaidBanner.ShowWin("BIG WIN", amount, new Color(1f, 0.85f, 0.2f), 2.6f);
+                SoundManager.Instance?.PlayCatch(true);
+            }
         }
 
         private void CreditNow(long cents)
