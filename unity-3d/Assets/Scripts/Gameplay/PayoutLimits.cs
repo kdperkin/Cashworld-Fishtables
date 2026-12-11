@@ -85,6 +85,16 @@ namespace FishShooter.Gameplay
             PlayerPrefs.Save();
         }
 
+        /// <summary>Clears all saved and in-memory totals. For local testing only. Not used in the live game.</summary>
+        public static void ResetLocalTestState()
+        {
+            foreach (var k in new[] { "PL_day", "PL_won", "HS_day", "HS_dayPaid", "HS_week", "HS_weekPaid" }) PlayerPrefs.DeleteKey(k);
+            PlayerPrefs.Save();
+            _loaded = false;
+            _playerDay = _houseDay = _houseWeek = "";
+            _playerDayWon = _houseDayPaid = _houseWeekPaid = 0;
+        }
+
         // ---------- Public state ----------
 
         /// <summary>Winnings the player has today (cents).</summary>
