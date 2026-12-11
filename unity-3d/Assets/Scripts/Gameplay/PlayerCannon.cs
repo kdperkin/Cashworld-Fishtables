@@ -238,6 +238,7 @@ namespace FishShooter.Gameplay
             proj.Prize = GalaxyRaidRules.RollShotPrize(currentBet);
 
             SoundManager.Instance?.PlayShoot(weapon == Weapon.MachineGun ? 1.25f : 1f);
+            SideBlasters.Instance?.Fire();
         }
 
         // ---------------- Weapons ----------------

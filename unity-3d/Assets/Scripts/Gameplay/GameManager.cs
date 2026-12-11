@@ -169,6 +169,7 @@ namespace FishShooter.Gameplay
             if (amount >= BigWinCents && (fish == null || !fish.IsBoss))
             {
                 RaidBanner.ShowWin("BIG WIN", amount, new Color(1f, 0.85f, 0.2f), 2.6f);
+                SideBlasters.Instance?.Celebrate();
                 SoundManager.Instance?.PlayCatch(true);
             }
         }
