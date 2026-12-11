@@ -16,6 +16,9 @@ namespace FishShooter.Gameplay
         [SerializeField] private Sprite _blueFire;
         [SerializeField] private Sprite _orangeFire;
         [SerializeField] private Image _coinsImage;   // overlay shown during a big-win celebration
+        [SerializeField] private Image _burstImage;   // big-win burst shown in the middle of the screen
+        [SerializeField] private Sprite[] _bursts;    // burst variations, picked at random
+        [SerializeField] private float _burstSeconds = 0.9f;
         [SerializeField] private float _flashSeconds = 0.12f;
         [SerializeField] private float _celebrateSeconds = 1.5f;
 
@@ -23,6 +26,7 @@ namespace FishShooter.Gameplay
 
         private float _fireUntil;
         private float _celebrateUntil;
+        private float _burstUntil;
         private Sprite _shown;
 
         private void Awake()
@@ -46,6 +50,12 @@ namespace FishShooter.Gameplay
         public void Celebrate()
         {
             _celebrateUntil = Time.time + _celebrateSeconds;
+            if (_burstImage != null && _bursts != null && _bursts.Length > 0)
+            {
+                _burstImage.sprite = _bursts[Random.Range(0, _bursts.Length)];
+                _burstImage.enabled = true;
+                _burstUntil = Time.time + _burstSeconds;
+            }
         }
 
         private void Update()
@@ -56,6 +66,7 @@ namespace FishShooter.Gameplay
                         : _idle;
             Show(next);
             if (_coinsImage != null) _coinsImage.enabled = celebrating;
+            if (_burstImage != null && Time.time >= _burstUntil) _burstImage.enabled = false;
         }
 
         private void Show(Sprite s)
