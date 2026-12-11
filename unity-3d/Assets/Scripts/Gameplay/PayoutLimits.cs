@@ -278,6 +278,14 @@ namespace FishShooter.Gameplay
             return Math.Min(amount, Math.Min(playerRoom, Math.Min(dayRoom, weekRoom)));
         }
 
+        /// <summary>House payout room left today and this week, in cents. Player caps are not included.</summary>
+        public static long HouseRoomCents()
+        {
+            Load(); RollPeriods();
+            var now = NowEastern;
+            return Math.Max(0, Math.Min(DailyBudgetCents() - _houseDayPaid, WeeklyBudgetCents(now) - _houseWeekPaid));
+        }
+
         /// <summary>Records a payout that was made. Call with the amount actually paid.</summary>
         public static void Record(long paid)
         {
