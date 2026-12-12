@@ -256,7 +256,9 @@ namespace FishShooter.Gameplay
         private static long DailyTargetCents(DateTime eastern)
         {
             bool weekend = eastern.DayOfWeek == DayOfWeek.Saturday || eastern.DayOfWeek == DayOfWeek.Sunday;
-            return weekend ? HouseDailyCapCents : Math.Min(HouseDailyCapCents, EffectiveWeeklyCapCents(eastern) / 5);
+            // Scale with play uses its own daily ceiling; Fixed uses the house daily cap.
+            long ceiling = Mode == HouseCapMode.ScaleWithPlay ? ScaledDailyMaxCents : HouseDailyCapCents;
+            return weekend ? ceiling : Math.Min(ceiling, EffectiveWeeklyCapCents(eastern) / 5);
         }
 
         /// <summary>
