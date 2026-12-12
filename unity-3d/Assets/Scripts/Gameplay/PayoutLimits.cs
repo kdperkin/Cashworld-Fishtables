@@ -107,6 +107,12 @@ namespace FishShooter.Gameplay
         /// <summary>Fired once, when a player reaches their daily cap.</summary>
         public static event Action OnPlayerLockedOut;
 
+        /// <summary>
+        /// Test only. When true, time-of-day pacing is ignored so settings tests give the same result at any hour.
+        /// Never set this in a shipped build.
+        /// </summary>
+        public static bool TestIgnorePacing = false;
+
         private static bool _loaded;
         private static string _playerDay = "", _houseDay = "", _houseWeek = "";
         private static long _playerDayWon, _houseDayPaid, _houseWeekPaid;
@@ -267,6 +273,7 @@ namespace FishShooter.Gameplay
         /// </summary>
         private static float PaceMultiplier(DateTime eastern)
         {
+            if (TestIgnorePacing) return 1f;
             double dayFraction = eastern.TimeOfDay.TotalSeconds / 86400.0;
             double allowedByNow = DailyTargetCents(eastern) * dayFraction * 1.10 + 2500;
             if (Mode == HouseCapMode.Unlimited || _houseDayPaid <= allowedByNow) return 1f;
