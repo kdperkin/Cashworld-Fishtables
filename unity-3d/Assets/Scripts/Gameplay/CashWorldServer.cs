@@ -9,11 +9,32 @@ namespace FishShooter.Gameplay
     /// <summary>
     /// Talks to the CashWorld backend for real-money play. The server decides every shot and holds the balance.
     /// Routes: POST /api/auth/login, POST /api/galaxy/shot (see cashworld-backend/src/routes/galaxy.js).
-    /// Not wired into PlayerCannon yet; that step needs a Play-mode test against a funded test account.
+    /// Created automatically at start, together with the sign-in screen (CashWorldLogin).
+    /// While a player is signed in, the cannon sends every shot here (see PlayerCannon.FireShot).
     /// </summary>
     public class CashWorldServer : MonoBehaviour
     {
         public static CashWorldServer Instance { get; private set; }
+
+        /// <summary>True while a player is signed in: the server holds the balance and decides every shot.</summary>
+        public static bool Online => Instance != null && Instance.IsLoggedIn;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Boot()
+        {
+            if (Instance != null) return;
+            var go = new GameObject("CashWorldServer");
+            DontDestroyOnLoad(go);
+            go.AddComponent<CashWorldServer>();
+            go.AddComponent<CashWorldLogin>();
+        }
+
+        /// <summary>Signs out and returns to the local test balance.</summary>
+        public void Logout()
+        {
+            AccessToken = null;
+            Points = 0;
+        }
 
         [Tooltip("Backend base URL, no trailing slash.")]
         public string baseUrl = "https://cashworld-backend-production.up.railway.app";
@@ -39,6 +60,7 @@ namespace FishShooter.Gameplay
             public double queued;       // released over the next 20 seconds
             public double balance;      // wallet after the shot
             public bool duplicate;
+            public double awaken;
             public string mode;
             public double playerWonToday;
             public double playerDailyCap;

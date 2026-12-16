@@ -174,18 +174,34 @@ namespace FishShooter.Gameplay
             return caught;
         }
 
-        /// <summary>Catches this character and pays it. Returns the points won.</summary>
-        public long Capture(int bet, CaptureSource source, int multiplier = 1)
+        /// <summary>Catches this character and shows the win the server already paid (cents).</summary>
+        public long CaptureServer(int bet, long winCents, int awaken)
         {
+            return Capture(bet, CaptureSource.Player, 1, winCents, awaken);
+        }
+
+        /// <summary>Catches this character and pays it. Returns the points won.</summary>
+        public long Capture(int bet, CaptureSource source, int multiplier = 1) => Capture(bet, source, multiplier, -1, 0);
+
+        private long Capture(int bet, CaptureSource source, int multiplier, long serverWinCents, int serverAwaken)
+        {
+            bool fromServer = serverWinCents >= 0;
             if (_isDead) return 0;
             _isDead = true;
             Active.Remove(this);
             if (_tag != null) _tag.gameObject.SetActive(false);   // hide the value once it is caught
 
-            int points = Def != null ? (Def.IsSpecial ? 0 : GalaxyRaidRules.RollPoints(Def)) : baseRewardMultiplier;
+            int points = fromServer
+                ? (int)(serverWinCents / System.Math.Max(1, bet))
+                : Def != null ? (Def.IsSpecial ? 0 : GalaxyRaidRules.RollPoints(Def)) : baseRewardMultiplier;
 
             int awaken = 1;
-            if (Def != null && Def.PowerUp && UnityEngine.Random.value < GalaxyRaidRules.PowerUpChance)
+            if (fromServer)
+            {
+                awaken = System.Math.Max(1, serverAwaken);
+                if (awaken > 1) SpecialAttacks.AwakenAttack(transform.position, SpeciesName, awaken);
+            }
+            else if (Def != null && Def.PowerUp && UnityEngine.Random.value < GalaxyRaidRules.PowerUpChance)
             {
                 awaken = GalaxyRaidRules.RollAwaken();
                 SpecialAttacks.AwakenAttack(transform.position, SpeciesName, awaken);
@@ -193,9 +209,18 @@ namespace FishShooter.Gameplay
 
             // bet is in cents, so win is in cents: $2.00 bet x 20 = $40.00.
             // No catch pays more than the per-catch cap ($500). GameManager then applies the per-shot cap and paces the rest.
-            long win = (long)points * Mathf.Max(1, bet) * Mathf.Max(1, multiplier) * awaken;
-            win = System.Math.Min(win, GalaxyRaidRules.MaxPayoutPerCatchCents);
-            if (win > 0) GameManager.Instance?.AddWinnings(win, this);
+            long win;
+            if (fromServer)
+            {
+                win = serverWinCents;
+                if (win > 0) GameManager.Instance?.AddWinnings(win, this, true);
+            }
+            else
+            {
+                win = (long)points * Mathf.Max(1, bet) * Mathf.Max(1, multiplier) * awaken;
+                win = System.Math.Min(win, GalaxyRaidRules.MaxPayoutPerCatchCents);
+                if (win > 0) GameManager.Instance?.AddWinnings(win, this);
+            }
             if (IsBoss || win >= (long)bet * 50) SoundManager.Instance?.PlayCatch(true);
             else if (win > 0) SoundManager.Instance?.PlayCatch(false);
 
@@ -211,7 +236,8 @@ namespace FishShooter.Gameplay
             GalaxyFx.Flash(transform.position, Mathf.Max(1.5f, Radius * 1.2f), RewardColor, 0.4f, 4f);
 
             // Only the player's own catch starts a feature (prevents endless chains)
-            if (source == CaptureSource.Player && Def != null && (Def.IsSpecial || Variant != FishVariant.Normal))
+            // Off in server play: feature chains pay locally, and the server already paid this catch.
+            if (!fromServer && source == CaptureSource.Player && Def != null && (Def.IsSpecial || Variant != FishVariant.Normal))
                 SpecialAttacks.Trigger(this, bet);
 
             OnDied?.Invoke(this);

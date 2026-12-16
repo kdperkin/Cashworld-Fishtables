@@ -1,0 +1,40 @@
+using UnityEngine;
+
+namespace FishShooter.Gameplay
+{
+    /// <summary>
+    /// One paid shot sent to the server. The projectile and its net carry the ticket,
+    /// and the net waits until the server's answer arrives before it shows a catch.
+    /// </summary>
+    public class ShotTicket
+    {
+        public readonly string ShotId = System.Guid.NewGuid().ToString("N");
+        public readonly int BetCents;
+        public bool Done;
+        public bool Failed;
+        public string Error;
+        public CharacterDef Prize;      // character won, or null
+        public long WinCents;           // total win from the server
+        public int Awaken = 1;
+        public long BalanceCents;       // server balance after this shot
+        public bool DailyCapReached;
+
+        public ShotTicket(int betCents) { BetCents = betCents; }
+
+        public void Apply(CashWorldServer.ShotResult r)
+        {
+            Done = true;
+            if (r == null || !string.IsNullOrEmpty(r.error))
+            {
+                Failed = true;
+                Error = r != null ? r.error : "No response.";
+                return;
+            }
+            Prize = string.IsNullOrEmpty(r.prizeId) ? null : GalaxyRaidPaytable.Get(r.prizeId);
+            WinCents = (long)System.Math.Round(r.points * 100.0);
+            Awaken = Mathf.Max(1, (int)r.awaken);
+            BalanceCents = (long)System.Math.Round(r.balance * 100.0);
+            DailyCapReached = r.playerDailyCap > 0 && r.playerWonToday >= r.playerDailyCap;
+        }
+    }
+}

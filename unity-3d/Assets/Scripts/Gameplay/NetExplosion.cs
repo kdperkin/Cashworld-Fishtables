@@ -17,6 +17,9 @@ namespace FishShooter.Gameplay
         private bool _rolled;
         private bool _prizeMode;        // true when the shot was decided up front (see SpawnForShot)
         private CharacterDef _prize;
+        private ShotTicket _ticket;            // server-decided shot; the net waits for the answer
+        private const float ServerWaitSeconds = 8f;
+        private float _waited;
         private HashSet<FishCreature> _hitCreatures = new HashSet<FishCreature>();
         private MeshRenderer _renderer;
         private Material _netMaterial;
@@ -62,7 +65,18 @@ namespace FishShooter.Gameplay
 
                 // Everything inside the full net is rolled once, on the first frame.
                 // The bet is shared between everything the net touches, so one shot never pays more than RTP on average.
-                if (_prizeMode)
+                if (_ticket != null)
+                {
+                    // Hold the net open until the server answers (or gives up)
+                    if (!_ticket.Done && _waited < ServerWaitSeconds)
+                    {
+                        _waited += Time.deltaTime;
+                        _elapsed = Mathf.Min(_elapsed, _expandDuration * 0.95f);
+                        return;
+                    }
+                    if (!_rolled) { _rolled = true; PayServerPrize(); }
+                }
+                else if (_prizeMode)
                 {
                     // The shot was decided when it was fired. A winning shot pays its character; a losing shot pays nothing.
                     if (!_rolled)
@@ -121,6 +135,30 @@ namespace FishShooter.Gameplay
             net.Setup(radius, 0f, bet);
             net._prizeMode = true;
             net._prize = prize;
+        }
+
+        /// <summary>A net from a shot the server is deciding. See ShotTicket.</summary>
+        public static void SpawnForServerShot(Vector3 pos, float radius, int bet, ShotTicket ticket)
+        {
+            var go = new GameObject("NetExplosion");
+            go.transform.position = pos;
+            var net = go.AddComponent<NetExplosion>();
+            net.Setup(radius, 0f, bet);
+            net._ticket = ticket;
+        }
+
+        private void PayServerPrize()
+        {
+            var t = _ticket;
+            if (!t.Done || t.Failed || t.Prize == null || t.WinCents <= 0) return;   // no win, or the shot did not go through
+            var fish = FishSpawner.Instance != null ? FishSpawner.Instance.SpawnPrize(t.Prize, transform.position) : null;
+            if (fish == null)
+            {
+                // No model to show: still credit the server's win on screen
+                GameManager.Instance?.AddWinnings(t.WinCents, null, true);
+                return;
+            }
+            fish.CaptureServer(_betValue, t.WinCents, t.Awaken);
         }
 
         private void PayPrize()

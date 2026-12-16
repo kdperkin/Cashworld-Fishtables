@@ -33,6 +33,15 @@ namespace FishShooter.Gameplay
 
         private int[] _bets;
 
+        // ---------- Server play ----------
+        // Signed in: the server holds the balance and decides every shot. Bets are whole dollars.
+        public static readonly int[] ServerBetLadder = { 100, 200, 300, 500, 1000, 1500, 2000, 3000, 5000, 10000 };
+        public static bool ServerMode => CashWorldServer.Online;
+        private long _serverBalanceCents;   // last balance the server reported
+        private long _unshownWinCents;      // wins the server paid that the net has not shown yet
+        private int _shotsInFlight;         // shots sent to the server with no answer yet
+        private bool _capBannerShown;
+
         public event Action<long> OnCoinsChanged;
         public event Action<int> OnBetChanged;
         public event Action<int, float> OnComboChanged; // kept for the HUD; Galaxy Raid has no combo bonus
@@ -72,7 +81,8 @@ namespace FishShooter.Gameplay
             GalaxyRaidRules.MaxBet = maxBet;
 
             var list = new System.Collections.Generic.List<int>();
-            foreach (var b in GalaxyRaidRules.BetLadder)
+            if (ServerMode) list.AddRange(ServerBetLadder);
+            else foreach (var b in GalaxyRaidRules.BetLadder)
                 if (b >= minBet && b <= maxBet) list.Add(b);
             if (list.Count == 0) list.Add(Mathf.Max(1, minBet));
             _bets = list.ToArray();
@@ -113,6 +123,17 @@ namespace FishShooter.Gameplay
         public bool TrySpendBet()
         {
             _shotPaidCents = 0;
+            if (ServerMode)
+            {
+                // The server takes the bet and applies every limit. Here the bet only leaves the display.
+                int sb = CurrentBet;
+                if (coins < sb) return false;
+                coins -= sb;
+                totalBet += sb;
+                _shotsInFlight++;
+                OnCoinsChanged?.Invoke(coins);
+                return true;
+            }
             if (PayoutLimits.PlayerLockedOut)
             {
                 RaidBanner.Show("DAILY WINNINGS LIMIT REACHED. REDEEM YOUR BALANCE. PLAY RESUMES TOMORROW.", new Color(1f, 0.6f, 0.2f), 3f);
@@ -138,15 +159,64 @@ namespace FishShooter.Gameplay
         /// Pays a win in cents. Up to MaxPayoutPerShotCents is paid right away for this shot;
         /// anything above that is queued and paid out over the next few seconds.
         /// </summary>
-        public void AddWinnings(long amount, FishCreature fish)
+        /// <summary>Switches to the server balance after sign-in (cents).</summary>
+        public void UseServerBalance(long cents)
+        {
+            coins = cents;
+            _serverBalanceCents = cents;
+            _unshownWinCents = 0; _shotsInFlight = 0; _queuedCents = 0; _capBannerShown = false;
+            ApplySettings();
+            OnCoinsChanged?.Invoke(coins);
+            OnBetChanged?.Invoke(CurrentBet);
+        }
+
+        /// <summary>Back to the local test balance and bet ladder (offline play or after sign-out).</summary>
+        public void UseLocalBalance()
+        {
+            _unshownWinCents = 0; _shotsInFlight = 0; _queuedCents = 0;
+            ApplySettings();
+            OnCoinsChanged?.Invoke(coins);
+            OnBetChanged?.Invoke(CurrentBet);
+        }
+
+        /// <summary>The server answered a shot. Failed shots give the bet back on screen (the server took nothing).</summary>
+        public void OnServerResult(ShotTicket t)
+        {
+            _shotsInFlight = Math.Max(0, _shotsInFlight - 1);
+            if (t.Failed)
+            {
+                coins += t.BetCents;
+                totalBet -= t.BetCents;
+                OnCoinsChanged?.Invoke(coins);
+                RaidBanner.Show(("SHOT NOT PLAYED: " + t.Error).ToUpper(), new Color(1f, 0.5f, 0.3f), 2.5f);
+                return;
+            }
+            _serverBalanceCents = t.BalanceCents;
+            _unshownWinCents += t.WinCents;
+            if (t.DailyCapReached && !_capBannerShown)
+            {
+                _capBannerShown = true;
+                RaidBanner.Show("YOU REACHED TODAY'S WINNINGS LIMIT. REDEEM YOUR BALANCE. PLAY RESUMES TOMORROW.", new Color(1f, 0.85f, 0.2f), 6f);
+            }
+        }
+
+        public void AddWinnings(long amount, FishCreature fish) => AddWinnings(amount, fish, false);
+
+        /// <summary>fromServer = the amount came from the server's answer to a shot.</summary>
+        public void AddWinnings(long amount, FishCreature fish, bool fromServer)
         {
             if (amount <= 0) return;
+            if (ServerMode && !fromServer) return;   // only the server pays while signed in
+            if (fromServer) _unshownWinCents = Math.Max(0, _unshownWinCents - amount);
             // Hard limit: no single payment above the per-catch cap (feature and bonus totals included)
-            amount = Math.Min(amount, GalaxyRaidRules.MaxPayoutPerCatchCents);
-            // Daily player cap and house daily/weekly caps. Anything beyond these is not paid.
-            amount = PayoutLimits.Allow(amount);
-            if (amount <= 0) return;
-            PayoutLimits.Record(amount);
+            if (!fromServer)
+            {
+                amount = Math.Min(amount, GalaxyRaidRules.MaxPayoutPerCatchCents);
+                // Daily player cap and house daily/weekly caps. Anything beyond these is not paid.
+                amount = PayoutLimits.Allow(amount);
+                if (amount <= 0) return;
+                PayoutLimits.Record(amount);
+            }
 
             long room = Math.Max(0, GalaxyRaidRules.MaxPayoutPerShotCents - _shotPaidCents);
             long direct = Math.Min(amount, room);
@@ -182,6 +252,12 @@ namespace FishShooter.Gameplay
 
         private void Update()
         {
+            // Server play: once every shot is answered and every win shown, match the server balance exactly.
+            if (ServerMode && _shotsInFlight == 0 && _unshownWinCents == 0 && _queuedCents == 0 && coins != _serverBalanceCents)
+            {
+                coins = _serverBalanceCents;
+                OnCoinsChanged?.Invoke(coins);
+            }
             if (_queuedCents <= 0) return;
             // Release at a steady rate: at least one shot's budget per release window,
             // faster only if the queue is large, so the queue empties in roughly PayoutReleaseSeconds.

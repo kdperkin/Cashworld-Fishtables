@@ -203,11 +203,11 @@ namespace FishShooter.Gameplay
         private void TryFire()
         {
             if (_fireCooldown > 0f) return;
-            bool free = BonusModes.FreePlay;
+            bool free = BonusModes.FreePlay && !GameManager.ServerMode;   // no free shots while the server is paying
             if (GameManager.Instance != null && !GameManager.Instance.TrySpendBet()) return;
             FireShot();
 
-            if (!free)
+            if (!free && !GameManager.ServerMode)   // rockets and bonus games pay locally, so they are off in server play
             {
                 int bet = GameManager.Instance != null ? GameManager.Instance.CurrentBet : 1;
                 if (Random.value < GalaxyRaidRules.RocketChance) SpecialAttacks.Rockets(MuzzlePosition, bet);
@@ -235,7 +235,18 @@ namespace FishShooter.Gameplay
 
             // The shot's outcome is decided now, before it lands. Aim only affects how it looks.
             proj.HasOutcome = true;
-            proj.Prize = GalaxyRaidRules.RollShotPrize(currentBet);
+            if (GameManager.ServerMode)
+            {
+                // The server decides the shot. The net waits for its answer before it shows a catch.
+                var ticket = new ShotTicket(currentBet);
+                proj.Ticket = ticket;
+                CashWorldServer.Instance.Shot(currentBet / 100, ticket.ShotId, res =>
+                {
+                    ticket.Apply(res);
+                    GameManager.Instance?.OnServerResult(ticket);
+                });
+            }
+            else proj.Prize = GalaxyRaidRules.RollShotPrize(currentBet);
 
             SoundManager.Instance?.PlayShoot(weapon == Weapon.MachineGun ? 1.25f : 1f);
             SideBlasters.Instance?.Fire();

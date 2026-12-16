@@ -26,6 +26,8 @@ namespace FishShooter.Gameplay
         /// <summary>True for a paid shot whose outcome was decided when it was fired. Prize = the character it wins (null = nothing).</summary>
         public bool HasOutcome;
         public CharacterDef Prize;
+        /// <summary>Set for a shot the server decides (signed-in play). Overrides Prize.</summary>
+        public ShotTicket Ticket;
 
         public void Fire(Vector3 direction, float damage, int betValue, float maxDistance = 999f, Transform target = null)
         {
@@ -96,7 +98,8 @@ namespace FishShooter.Gameplay
         private void ExplodeNet(Vector3 position)
         {
             _hasCollided = true;
-            if (HasOutcome) NetExplosion.SpawnForShot(position, netRadius, _betValue, Prize);
+            if (Ticket != null) NetExplosion.SpawnForServerShot(position, netRadius, _betValue, Ticket);
+            else if (HasOutcome) NetExplosion.SpawnForShot(position, netRadius, _betValue, Prize);
             else NetExplosion.Spawn(position, netRadius, _damage, _betValue);
             Destroy(gameObject);
         }
