@@ -113,6 +113,12 @@ namespace FishShooter.Gameplay
         /// </summary>
         public static bool TestIgnorePacing = false;
 
+        /// <summary>
+        /// Live pace switch, read from the server at start (see PacingSettings). Default on, so the game
+        /// paces payouts if the server can't be reached.
+        /// </summary>
+        public static bool ServerPacingEnabled = true;
+
         private static bool _loaded;
         private static string _playerDay = "", _houseDay = "", _houseWeek = "";
         private static long _playerDayWon, _houseDayPaid, _houseWeekPaid;
@@ -273,7 +279,7 @@ namespace FishShooter.Gameplay
         /// </summary>
         private static float PaceMultiplier(DateTime eastern)
         {
-            if (TestIgnorePacing) return 1f;
+            if (TestIgnorePacing || !ServerPacingEnabled) return 1f;
             double dayFraction = eastern.TimeOfDay.TotalSeconds / 86400.0;
             double allowedByNow = DailyTargetCents(eastern) * dayFraction * 1.10 + 2500;
             if (Mode == HouseCapMode.Unlimited || _houseDayPaid <= allowedByNow) return 1f;
