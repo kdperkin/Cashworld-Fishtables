@@ -50,6 +50,7 @@ namespace FishShooter.Gameplay
             _damage = damage;
             _betValue = bet;
             transform.localScale = Vector3.one * 0.1f;
+            CasinoFx.HitSpark(transform.position);   // every shot that lands gets a small spark
         }
 
         private void Update()

@@ -82,9 +82,12 @@ namespace FishShooter.Gameplay
 
             filter.sharedMesh = GalaxyFx.SphereMesh;
             rend.sharedMaterial = GalaxyFx.GlowMaterial(new Color(0.1f, 0.9f, 1.0f), 4.5f);
+            rend.enabled = false;                       // the shot is drawn as the Azure Thunder laser bolt
+            col.radius = 0.25f;
 
             _projectilePrefab.AddComponent<PlasmaProjectile>();
-            _projectilePrefab.transform.localScale = new Vector3(0.45f, 0.45f, 0.8f);
+            _projectilePrefab.transform.localScale = Vector3.one;
+            CasinoFx.AttachLaser(_projectilePrefab, 6f);
             _projectilePrefab.transform.parent = transform;
         }
 

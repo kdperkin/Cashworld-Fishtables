@@ -226,10 +226,11 @@ namespace FishShooter.Gameplay
             {
                 string label = IsBoss ? $"{SpeciesName}\n+{GalaxyRaidRules.Money(win)}" : $"+{GalaxyRaidRules.Money(win)}";
                 FloatingText.Spawn(pos, label, Color.Lerp(RewardColor, new Color(1f, 0.85f, 0.2f), 0.6f), IsBoss ? 12f : 8f);
-                GalaxyFx.CoinBurst(transform.position, Mathf.Clamp(points / 3 + 3, 3, 30));
+                // coins and bills burst out; the bigger the win, the bigger the show
+                CasinoFx.Win(transform.position, win / (float)Mathf.Max(1, bet), IsBoss);
                 if (IsBoss) RaidBanner.ShowWin(SpeciesName.ToUpper(), win, new Color(1f, 0.82f, 0.2f));
             }
-            GalaxyFx.Flash(transform.position, Mathf.Max(1.5f, Radius * 1.2f), RewardColor, 0.4f, 4f);
+            else CasinoFx.HitSpark(transform.position);
 
             // Only the player's own catch starts a feature (prevents endless chains)
             // Off in server play: feature chains pay locally, and the server already paid this catch.

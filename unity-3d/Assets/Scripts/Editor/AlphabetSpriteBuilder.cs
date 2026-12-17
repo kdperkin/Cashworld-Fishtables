@@ -20,7 +20,7 @@ namespace FishShooter.EditorTools
         const string JsonPath = Folder + "/CashWorldAlphabet.json";
         const string AssetPath = "Assets/Resources/CashWorldAlphabet.asset";
 
-        [System.Serializable] class Glyph { public string @char; public string name; public int x, y, w, h; public float bearingY; public float advance; }
+        [System.Serializable] class Glyph { public string @char; public string name; public int x, y, w, h; public float bearingX; public float bearingY; public float advance; }
         [System.Serializable] class Atlas { public int width, height; public float cap; public List<Glyph> glyphs; }
 
         [MenuItem("CashWorld/Build Alphabet Letters")]
@@ -29,7 +29,9 @@ namespace FishShooter.EditorTools
             var imp = (TextureImporter)AssetImporter.GetAtPath(AtlasPath);
             imp.textureType = TextureImporterType.Default;
             imp.alphaIsTransparency = true;
-            imp.mipmapEnabled = false;
+            imp.mipmapEnabled = true;                 // smooth when the letters are drawn smaller than the art
+            imp.filterMode = FilterMode.Trilinear;
+            imp.anisoLevel = 4;
             imp.textureCompression = TextureImporterCompression.Uncompressed;
             imp.maxTextureSize = 2048;
             imp.wrapMode = TextureWrapMode.Clamp;
@@ -73,7 +75,7 @@ namespace FishShooter.EditorTools
             uint index = 0;
             foreach (var g in data.glyphs)
             {
-                var metrics = new GlyphMetrics(g.w, g.h, 0f, g.bearingY, g.advance);
+                var metrics = new GlyphMetrics(g.w, g.h, g.bearingX, g.bearingY, g.advance);   // bearingX < 0: room for the 3D edge
                 var glyph = new TMP_SpriteGlyph(index, metrics, new GlyphRect(g.x, g.y, g.w, g.h), 1f, 0);
                 glyphs.Add(glyph);
                 chars.Add(new TMP_SpriteCharacter(UnicodeFor(g), glyph) { name = g.name });

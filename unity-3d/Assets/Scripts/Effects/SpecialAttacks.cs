@@ -252,6 +252,7 @@ namespace FishShooter.Gameplay
         private IEnumerator Vortex(Vector3 center, string id, int bet)
         {
             RaidBanner.Show("VORTEX", new Color(0.3f, 1f, 0.6f));
+            CasinoFx.Play(CasinoFx.Kind.Vortex, center, 10f, 1.6f, 0.3f, 1.15f, 420f);   // the whirlpool itself
             var same = new List<FishCreature>();
             foreach (var f in GalaxyFx.AliveOnScreen())
                 if (f.Def != null && f.Def.Id == id) same.Add(f);
@@ -341,12 +342,10 @@ namespace FishShooter.Gameplay
         private IEnumerator RocketRoutine(Vector3 from, FishCreature target, int bet, float delay)
         {
             yield return new WaitForSeconds(delay);
-            var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            Destroy(go.GetComponent<Collider>());
-            go.transform.localScale = new Vector3(0.35f, 0.7f, 0.35f);
+            var go = new GameObject("Rocket");              // drawn as a flying Inferno Meteor
             go.transform.position = from;
-            var mat = GalaxyFx.GlowMaterial(new Color(1f, 0.35f, 0.25f), 4f);
-            go.GetComponent<Renderer>().sharedMaterial = mat;
+            CasinoFx.AttachMeteor(go, 4.2f);
+            Material mat = null;
             Vector3 vel = (Vector3.up + (Vector3)Random.insideUnitCircle * 0.6f).normalized * 12f;
             float t = 0f;
             while (t < 2.5f)
@@ -361,7 +360,7 @@ namespace FishShooter.Gameplay
                 yield return null;
             }
             Vector3 hit = go.transform.position;
-            Destroy(mat);
+            if (mat != null) Destroy(mat);
             Destroy(go);
             NetExplosion.Spawn(hit, 2.5f, 0f, bet); // free net, same bet
             GalaxyFx.Flash(hit, 2f, new Color(1f, 0.5f, 0.2f), 0.3f, 5f);

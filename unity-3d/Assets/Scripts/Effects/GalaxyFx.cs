@@ -90,6 +90,13 @@ namespace FishShooter.Gameplay
 
         public static void Flash(Vector3 pos, float radius, Color color, float duration = 0.5f, float emission = 4f)
         {
+            // Flashes now play the CashWorld effect art (jackpot / vortex / singularity by colour) instead of a glowing ball.
+            CasinoFx.Burst(pos, radius, color, duration);
+        }
+
+        /// <summary>The old glowing-ball flash, kept in case it is wanted somewhere.</summary>
+        public static void FlashBall(Vector3 pos, float radius, Color color, float duration = 0.5f, float emission = 4f)
+        {
             var go = new GameObject("FX_Flash");
             go.transform.position = pos;
             go.AddComponent<MeshFilter>().sharedMesh = SphereMesh;

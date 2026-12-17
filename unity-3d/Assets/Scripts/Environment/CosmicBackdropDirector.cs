@@ -30,9 +30,9 @@ namespace FishShooter.Environment
         public CosmicPanorama panorama;
         [Tooltip("Hyperspace tunnel played during the change. Optional.")] public CosmicWarp warp;
         [Tooltip("The background jumps to the next one on this steady clock, all game long, boss fights included.")]
-        public float switchEveryMinutes = 3f;
+        public float switchEveryMinutes = 1f;
         [Tooltip("A boss arriving also jumps the background, unless a jump happened less than this many seconds ago.")]
-        public float bossJumpMinGapSeconds = 60f;
+        public float bossJumpMinGapSeconds = 30f;
         [Tooltip("Seconds for the whole jump from one background to the next.")] public float blendSeconds = 3.6f;
         public int startTheme;
 

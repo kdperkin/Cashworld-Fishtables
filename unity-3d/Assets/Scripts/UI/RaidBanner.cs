@@ -16,7 +16,8 @@ namespace FishShooter.Gameplay
         private static RaidBanner _instance;
 
         private Canvas _canvas;
-        private TextMeshProUGUI _title, _sub, _timer, _warning;
+        private TextMeshProUGUI _title, _sub, _timer, _timerDetail, _warning;
+        private RectTransform _timerPanel;
         private Coroutine _titleRoutine, _subRoutine, _warnRoutine;
 
         public static RaidBanner Instance
@@ -46,20 +47,65 @@ namespace FishShooter.Gameplay
             scaler.matchWidthOrHeight = 0.5f;
             gameObject.AddComponent<GraphicRaycaster>();
 
-            _title = MakeText("Title", new Vector2(0, 60), 120, new Vector2(1800, 200));
-            _sub = MakeText("Sub", new Vector2(0, -80), 84, new Vector2(1600, 140));
-            _timer = MakeText("Timer", new Vector2(0, 470), 56, new Vector2(1200, 90));
-            _warning = MakeText("Warning", new Vector2(0, 360), 60, new Vector2(1600, 100));
+            // big pop-ups (CashWorld alphabet, larger now that the letters are 3D)
+            _title = MakeText("Title", new Vector2(0, 70), 150, new Vector2(1850, 230));
+            _sub = MakeText("Sub", new Vector2(0, -95), 104, new Vector2(1700, 170));
+            _warning = MakeText("Warning", new Vector2(0, 360), 76, new Vector2(1700, 120));
+
+            // bonus panel at the bottom, between the bet box and the TAP TO SHOOT line:
+            // the bonus name in the alphabet on top, its countdown and winnings in green below
+            _timerPanel = BuildTimerPanel();
+            _timer = MakeText("Timer", new Vector2(0, 22), 40, new Vector2(270, 60), _timerPanel);
+            _timerDetail = MakeText("TimerDetail", new Vector2(0, -26), 28, new Vector2(270, 40), _timerPanel);
             _title.gameObject.SetActive(false);
             _sub.gameObject.SetActive(false);
-            _timer.gameObject.SetActive(false);
             _warning.gameObject.SetActive(false);
+            _timerPanel.gameObject.SetActive(false);
         }
 
-        private TextMeshProUGUI MakeText(string name, Vector2 pos, float size, Vector2 box)
+        private RectTransform BuildTimerPanel()
+        {
+            var go = new GameObject("BonusPanel", typeof(RectTransform));
+            go.transform.SetParent(transform, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.253f, 0f);   // between the bet box and TAP TO SHOOT
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.sizeDelta = new Vector2(290, 112);
+            rt.anchoredPosition = new Vector2(0, 14);
+            var img = go.AddComponent<Image>();
+            img.sprite = PanelSprite();
+            img.type = Image.Type.Sliced;
+            img.color = new Color(0.05f, 0.03f, 0.14f, 0.78f);
+            img.raycastTarget = false;
+            var edge = go.AddComponent<Outline>();
+            edge.effectColor = new Color(1f, 0.78f, 0.2f, 0.9f);   // thin gold trim
+            edge.effectDistance = new Vector2(2f, -2f);
+            return rt;
+        }
+
+        private static Sprite _panelSprite;
+        private static Sprite PanelSprite()
+        {
+            if (_panelSprite != null) return _panelSprite;
+            const int S = 64, R = 22;
+            var tex = new Texture2D(S, S, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < S; y++)
+                for (int x = 0; x < S; x++)
+                {
+                    float dx = Mathf.Max(0, Mathf.Max(R - x, x - (S - 1 - R)));
+                    float dy = Mathf.Max(0, Mathf.Max(R - y, y - (S - 1 - R)));
+                    float a = Mathf.Clamp01(R + 0.5f - Mathf.Sqrt(dx * dx + dy * dy));
+                    tex.SetPixel(x, y, new Color(1, 1, 1, a));
+                }
+            tex.Apply();
+            _panelSprite = Sprite.Create(tex, new Rect(0, 0, S, S), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(R, R, R, R));
+            return _panelSprite;
+        }
+
+        private TextMeshProUGUI MakeText(string name, Vector2 pos, float size, Vector2 box, Transform parent = null)
         {
             var go = new GameObject(name, typeof(RectTransform));
-            go.transform.SetParent(transform, false);
+            go.transform.SetParent(parent != null ? parent : transform, false);
             var rt = (RectTransform)go.transform;
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
             rt.sizeDelta = box;
@@ -106,13 +152,22 @@ namespace FishShooter.Gameplay
         public static void SetTimer(string text, Color color)
         {
             var b = Instance;
-            b._timer.gameObject.SetActive(true);
-            CasinoText.ApplyAlphabet(b._timer, text, CasinoText.Style.Timer);
+            b._timerPanel.gameObject.SetActive(true);
+            // "FREE SPINS  12s  FREE SHOTS x2   $5.00" -> name on top, the rest underneath
+            string name = text ?? "", detail = "";
+            int cut = name.IndexOf("  ");
+            if (cut < 0) cut = name.IndexOf(" - ");
+            if (cut > 0) { detail = name.Substring(cut).Trim().Trim('-').Trim(); name = name.Substring(0, cut).Trim(); }
+            while (detail.Contains("   ")) detail = detail.Replace("   ", "  ");
+            CasinoText.ApplyAlphabet(b._timer, name, CasinoText.Style.Timer, 4f);
+            CasinoText.Apply(b._timerDetail, detail.Replace("  ", "  •  "), CasinoText.Style.Timer);
+            b._timerDetail.gameObject.SetActive(detail.Length > 0);
+            b._timer.rectTransform.anchoredPosition = new Vector2(0, detail.Length > 0 ? 22 : 0);
         }
 
         public static void ClearTimer()
         {
-            if (_instance != null) _instance._timer.gameObject.SetActive(false);
+            if (_instance != null) _instance._timerPanel.gameObject.SetActive(false);
         }
 
         // ---------------- Animation ----------------
