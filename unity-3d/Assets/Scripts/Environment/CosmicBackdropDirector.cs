@@ -8,7 +8,9 @@ namespace FishShooter.Environment
     /// <summary>
     /// Five cosmic-ocean backgrounds. Each one is a set of water and nebula colours for the CosmicOceanSky shader
     /// plus its own planets (child objects of the theme). Every time a new level boss swims in, the scene cross-fades
-    /// to the next background. Built by CashWorld > Build Cosmic Backdrops.
+    /// to the next background, and also after a set time on screen so long sessions keep changing.
+    /// Each theme can carry a painted Meshy backdrop shown on the CosmicPanorama screen behind the planets.
+    /// Built by CashWorld > Build Cosmic Backdrops.
     /// </summary>
     public class CosmicBackdropDirector : MonoBehaviour
     {
@@ -17,6 +19,7 @@ namespace FishShooter.Environment
         {
             public string name;
             public Transform planets;
+            [Tooltip("Painted backdrop (from Meshy) for the far distance. Optional.")] public Texture2D painting;
             public Color top, mid, deep, nebulaA, nebulaB, nebulaC, rays, fog, ambientSky, ambientEquator, ambientGround;
             [Range(0, 3)] public float nebula = 1.3f, stars = 1f;
             [Range(0, 2)] public float rayStrength = 0.8f, caustics = 0.7f;
@@ -24,6 +27,9 @@ namespace FishShooter.Environment
 
         public List<Theme> themes = new List<Theme>();
         public Material skyMaterial;
+        public CosmicPanorama panorama;
+        [Tooltip("Also change background after this many minutes without a boss change (0 = only on bosses).")]
+        public float switchEveryMinutes = 4f;
         [Tooltip("Seconds for one background to blend into the next.")] public float blendSeconds = 4f;
         public int startTheme;
 
@@ -33,6 +39,7 @@ namespace FishShooter.Environment
         private Material _sky;
         private FishCreature _lastBoss;
         private Coroutine _blend;
+        private float _lastSwitch;
 
         private void Awake() { Instance = this; }
 
@@ -51,6 +58,7 @@ namespace FishShooter.Environment
             var boss = FishSpawner.FindAliveLevelBoss();
             if (boss != null && boss != _lastBoss) Next();
             _lastBoss = boss;
+            if (switchEveryMinutes > 0f && Time.time - _lastSwitch > switchEveryMinutes * 60f) Next();
         }
 
         /// <summary>Blend to the next background.</summary>
@@ -60,6 +68,7 @@ namespace FishShooter.Environment
         {
             if (index == Current || index < 0 || index >= themes.Count) return;
             if (_blend != null) StopCoroutine(_blend);
+            _lastSwitch = Time.time;
             _blend = StartCoroutine(Blend(Current, index));
         }
 
@@ -70,6 +79,7 @@ namespace FishShooter.Environment
             Current = index;
             for (int i = 0; i < themes.Count; i++) SetPlanets(themes[i], i == index ? 1f : 0f, 1f);
             ApplySky(themes[index], themes[index], 1f, _sky != null ? _sky : skyMaterial);
+            if (panorama != null) { panorama.gameObject.SetActive(themes[index].painting != null); panorama.Show(themes[index].painting); }
         }
 
         private IEnumerator Blend(int from, int to)
@@ -84,6 +94,11 @@ namespace FishShooter.Environment
                 ApplySky(a, b, s, _sky);
                 SetPlanets(a, 1f - s, 1f + s * 0.15f);       // old planets fade back into the deep
                 SetPlanets(b, s, 0.85f + s * 0.15f);         // new planets grow into view
+                if (panorama != null && (a.painting != null || b.painting != null))
+                {
+                    panorama.gameObject.SetActive(true);
+                    panorama.Blend(a.painting != null ? a.painting : Texture2D.blackTexture, b.painting != null ? b.painting : Texture2D.blackTexture, s);
+                }
                 yield return null;
             }
             _blend = null;

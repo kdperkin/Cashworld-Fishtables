@@ -37,7 +37,7 @@ namespace FishShooter.EditorTools
             var t = Theme(dir, root, "1 Sapphire Abyss",
                 "#5A1F94", "#0A2A6B", "#01040F", "#F24DF2", "#FFB847", "#40BFFF", "#8CCBFF", "#0A1A42",
                 "#5C4D9E", "#1F3D80", "#080D24", 1.3f, 1f, 0.8f, 0.7f);
-            Planet(t, planetMat, ringMat, "Gold Giant", new Vector3(61, 38, 95), 34, CosmicPlanet.Style.Gas,
+            Planet(t, planetMat, ringMat, "Gold Giant", new Vector3(82, 46, 95), 20, CosmicPlanet.Style.Gas,
                 "#5A2E12", "#D9893A", "#FFE2A8", "#FFC27A", 1.2f, 2.2f, 0.28f, "#0A2A6B", true, "#F2D49B", "#A3784A");
             Planet(t, planetMat, ringMat, "Blue Moon", new Vector3(-66, 30, 85), 12, CosmicPlanet.Style.Rocky,
                 "#0D2A5C", "#3D7FD9", "#CFE6FF", "#8FD0FF", 4.4f, 4f, 0.3f, "#0A2A6B");
@@ -48,7 +48,7 @@ namespace FishShooter.EditorTools
             t = Theme(dir, root, "2 Emerald Nebula Reef",
                 "#147A6B", "#063F4D", "#010B0F", "#33FFB2", "#B2FF4D", "#33D9FF", "#9CFFE0", "#06303A",
                 "#3D9E8C", "#145C66", "#04141A", 1.4f, 1.1f, 0.9f, 0.9f);
-            Planet(t, planetMat, ringMat, "Ocean World", new Vector3(-60, 34, 100), 40, CosmicPlanet.Style.Rocky,
+            Planet(t, planetMat, ringMat, "Ocean World", new Vector3(-78, 44, 100), 26, CosmicPlanet.Style.Rocky,
                 "#04306B", "#0E8C7A", "#7AE07A", "#7AFFE0", 2.3f, 1.8f, 0.3f, "#063F4D");
             Planet(t, planetMat, ringMat, "Coral Moon", new Vector3(65, 44, 90), 11, CosmicPlanet.Style.Rocky,
                 "#6B1F3D", "#E0607A", "#FFC2B0", "#FF9EB8", 5.1f, 5f, 0.3f, "#063F4D");
@@ -70,7 +70,7 @@ namespace FishShooter.EditorTools
             t = Theme(dir, root, "4 Golden Jackpot Deep",
                 "#2E2A8C", "#0A1440", "#02030D", "#FFD233", "#FF9E1A", "#B24DFF", "#FFE08C", "#0A1233",
                 "#7A6BB2", "#24336B", "#0A0A1F", 1.6f, 1.3f, 0.9f, 0.8f);
-            Planet(t, planetMat, ringMat, "Jackpot Giant", new Vector3(-53, 40, 100), 44, CosmicPlanet.Style.Gas,
+            Planet(t, planetMat, ringMat, "Jackpot Giant", new Vector3(-84, 50, 100), 22, CosmicPlanet.Style.Gas,
                 "#5C3D05", "#E0A81F", "#FFF0B2", "#FFE07A", 1.9f, 1.6f, 0.24f, "#0A1440", true, "#FFE699", "#B2862E");
             Planet(t, planetMat, ringMat, "Silver Moon", new Vector3(60, 50, 95), 10, CosmicPlanet.Style.Ice,
                 "#4D5466", "#B2BCCF", "#FFFFFF", "#DDE8FF", 5.6f, 5f, 0.28f, "#0A1440");
@@ -81,12 +81,30 @@ namespace FishShooter.EditorTools
             t = Theme(dir, root, "5 Arctic Aurora Depths",
                 "#2E6B9E", "#0A2E5C", "#020814", "#4DFF99", "#B266FF", "#66E0FF", "#D9F5FF", "#0A2440",
                 "#8CB8D9", "#2E5C85", "#0A1426", 1.4f, 1.2f, 1.0f, 1.0f);
-            Planet(t, planetMat, ringMat, "Ice World", new Vector3(63, 36, 95), 32, CosmicPlanet.Style.Ice,
+            Planet(t, planetMat, ringMat, "Ice World", new Vector3(78, 44, 95), 20, CosmicPlanet.Style.Ice,
                 "#3D7AB2", "#B2E0FF", "#FFFFFF", "#CFF2FF", 2.8f, 2f, 0.26f, "#0A2E5C");
-            Planet(t, planetMat, ringMat, "Pale Giant", new Vector3(-68, 48, 115), 26, CosmicPlanet.Style.Gas,
+            Planet(t, planetMat, ringMat, "Pale Giant", new Vector3(-82, 52, 115), 20, CosmicPlanet.Style.Gas,
                 "#334D8C", "#8CA8E0", "#E0EEFF", "#B2D9FF", 4.9f, 1.6f, 0.34f, "#0A2E5C", true, "#E0F0FF", "#7A99C2");
             Planet(t, planetMat, ringMat, "Aurora Moon", new Vector3(-31, 26, 82), 8, CosmicPlanet.Style.Rocky,
                 "#1F144D", "#5C3DB2", "#B2FFE0", "#99FFCC", 8.8f, 5f, 0.28f, "#0A2E5C");
+
+            // Painted Meshy backdrops on a curved screen far behind the planets
+            var panMat = Mat("CosmicPanorama.mat", "CashWorld/CosmicPanorama");
+            panMat.SetFloat("_Strength", 0.68f);   // a backdrop, not the show: kept softer than the characters
+            panMat.SetFloat("_CenterDim", 0.45f);
+            panMat.SetFloat("_Depth", 3.5f);
+            panMat.SetFloat("_Glow", 0.45f);
+            var pan = new GameObject("Painted Backdrop");
+            pan.transform.SetParent(root.transform, false);
+            var cam = Camera.main;
+            pan.transform.position = cam != null ? new Vector3(cam.transform.position.x, cam.transform.position.y, cam.transform.position.z) : new Vector3(0, 0, -22);
+            pan.AddComponent<MeshFilter>();
+            pan.AddComponent<MeshRenderer>().sharedMaterial = panMat;
+            var pr = pan.GetComponent<MeshRenderer>();
+            pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; pr.receiveShadows = false;
+            dir.panorama = pan.AddComponent<CosmicPanorama>();
+            for (int i = 0; i < dir.themes.Count; i++)
+                dir.themes[i].painting = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Folder}/Meshy/Backdrop_{i + 1}.png");
 
             dir.Show(0);
             EditorSceneManager.MarkSceneDirty(root.scene);
