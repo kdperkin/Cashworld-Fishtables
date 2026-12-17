@@ -73,6 +73,8 @@ namespace FishShooter.Gameplay
         public FishCreature SpawnPrize(CharacterDef d, Vector3 at)
         {
             if (d == null) return null;
+            // Never a second copy of a level boss: use the one on screen if it is there
+            if (d.IsLevelBoss) { var alive = FindAlive(d); if (alive != null) return alive; }
             GameObject prefab = null;
             foreach (var e in roster)
             {
@@ -142,7 +144,9 @@ namespace FishShooter.Gameplay
                 var pick = levels[i];
                 // One level boss at a time: wait for the last one to leave or be caught before the next arrives
                 while (FindAliveLevelBoss() != null) yield return new WaitForSeconds(1f);
-                Spawn(pick, BossPath(pick.def), false);
+                var bossGo = Spawn(pick, BossPath(pick.def), false);
+                var bossMove = bossGo != null ? bossGo.GetComponent<FishPathMovement>() : null;
+                if (bossMove != null) bossMove.AttackLunge = true;   // charges the screen halfway across
                 bool main = pick.def.Level == levels[levels.Count - 1].def.Level;
                 RaidBanner.Warn($"LEVEL {pick.def.Level}  {pick.def.Name.ToUpper()}{(main ? "  MAIN BOSS" : "")}  LEVEL BONUS x2-x5", main ? new Color(0.4f, 0.9f, 1f) : new Color(1f, 0.75f, 0.2f));
                 i = (i + 1) % levels.Count;
@@ -156,6 +160,19 @@ namespace FishShooter.Gameplay
             bool leftToRight = Random.value > 0.5f;
             float pad = d.Size + 4f;
             float startX = leftToRight ? xMin - pad : xMax + pad, endX = leftToRight ? xMax + pad : xMin - pad;
+            if (d.Motion == SwimStyle.Crawl)
+            {
+                // Crabs crawl along the bottom of the screen
+                float floor = yMin + d.Size * 0.3f, zc = Mathf.Max(zMax - 2f, 2f);
+                return new[]
+                {
+                    new Vector3(startX, floor, zc),
+                    new Vector3(Mathf.Lerp(startX, endX, 0.25f), floor + 0.3f, zc),
+                    new Vector3(Mathf.Lerp(startX, endX, 0.50f), floor, zc),
+                    new Vector3(Mathf.Lerp(startX, endX, 0.75f), floor + 0.3f, zc),
+                    new Vector3(endX, floor, zc),
+                };
+            }
             float mid = (yMin + yMax) * 0.5f;
             float y0 = mid + Random.Range(-1.5f, 1.5f), y1 = mid + Random.Range(-1.5f, 1.5f);
             float z = Mathf.Max(zMax - 1f, 2f);   // stays toward the back so the big body doesn't cover the screen
@@ -240,7 +257,7 @@ namespace FishShooter.Gameplay
             return options[options.Count - 1];
         }
 
-        private void Spawn((SpawnEntry entry, CharacterDef def) pick, Vector3[] path, bool announce)
+        private GameObject Spawn((SpawnEntry entry, CharacterDef def) pick, Vector3[] path, bool announce)
         {
             var d = pick.def;
             var go = Instantiate(pick.entry.prefab, path[0], Quaternion.identity, transform);
@@ -263,6 +280,7 @@ namespace FishShooter.Gameplay
                 string label = d.PowerUp ? "  POWER UP" : "";
                 RaidBanner.Warn($"WARNING  {d.Name.ToUpper()} APPROACHING{label}", new Color(1f, 0.35f, 0.3f));
             }
+            return go;
         }
 
         private Vector3[] Path(CharacterDef d)

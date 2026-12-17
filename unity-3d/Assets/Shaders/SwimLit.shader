@@ -1,7 +1,8 @@
 // CashWorld: Galaxy Raid - swimming character shader (URP).
 // Bends a static Meshy model on the GPU so it swims: tail-driven body waves for fish,
 // up-and-down strokes for whales, wing flaps for rays and turtles, bell pulses for jellies,
-// and an S-shaped serpent wave for dragons. Lighting matches URP Lit (PBR, normal map, emission).
+// an S-shaped serpent wave for dragons, crab legs that step and claws that snap, arms and tails for
+// upright figures (Neptune, mermaid, otter), and rippling tentacles for the kraken. Lighting matches URP Lit (PBR, normal map, emission).
 Shader "CashWorld/SwimLit"
 {
     Properties
@@ -22,7 +23,8 @@ Shader "CashWorld/SwimLit"
         _SwimSide ("Side axis (model space)", Vector) = (1,0,0,0)
         _SwimRange ("Fwd min, Fwd max, Up min, Up max", Vector) = (-1,1,-1,1)
         _SwimWidth ("Half width", Float) = 1
-        _SwimStyle ("Style 0 Fish 1 Whale 2 Ray 3 Jelly 4 Serpent 5 Rigid", Float) = 0
+        _SwimStyle ("Style 0 Fish 1 Whale 2 Ray 3 Jelly 4 Serpent 5 Rigid 6 Crawl 7 Upright 8 Tentacle", Float) = 0
+        _SwimCenter ("Body centre (model space)", Vector) = (0,0,0,0)
         _SwimAmp ("Amplitude (x body length)", Float) = 0.08
         _SwimFreq ("Speed", Float) = 6
         _SwimWaves ("Waves along body", Float) = 0.8
@@ -53,6 +55,7 @@ Shader "CashWorld/SwimLit"
             float _SwimFreq;
             float _SwimWaves;
             float _SwimPhase;
+            float4 _SwimCenter;
         CBUFFER_END
 
         float3 SwimDeform(float3 p)
@@ -98,6 +101,58 @@ Shader "CashWorld/SwimLit"
                 float w2 = sin(time * 0.85 - t * 6.2831853 * _SwimWaves * 1.3 + 1.7);
                 p += s * (A * (0.35 + tail) * wave);
                 p += u * (A * 0.6 * (0.35 + tail) * w2);
+            }
+            else if (style >= 6)
+            {
+                float3 q = p - _SwimCenter.xyz;
+                float W = max(1e-6, _SwimWidth);
+                float hLen = max(1e-6, _SwimRange.w - _SwimRange.z);
+                float h = saturate((dot(p, u) - _SwimRange.z) / hLen);     // 0 = bottom, 1 = top
+                float sideN = clamp(dot(q, s) / W, -1.0, 1.0);             // -1 = left edge, 1 = right edge
+                float right = sideN > 0.0 ? 1.0 : 0.0;
+
+                if (style == 6)    // crawl (crab): legs lift and step in alternating sets, claws snap, body bobs
+                {
+                    float legs = smoothstep(0.30, 0.75, abs(sideN));
+                    float gait = time + t * 6.2831853 * 1.5 + right * 3.14159265;
+                    float lift = max(0.0, sin(gait));
+                    p += u * (A * 0.55 * lift * legs * (1.0 - 0.5 * h));
+                    p += f * (A * 0.35 * cos(gait) * legs);
+                    float claw = smoothstep(0.65, 0.95, t) * smoothstep(0.10, 0.45, abs(sideN));
+                    float snap = sin(time * 0.55 + right * 0.8);
+                    p += u * (A * 0.45 * claw * snap);
+                    p += s * (A * 0.22 * claw * sign(sideN) * snap);
+                    p += u * (A * 0.06 * sin(time * 2.0));
+                }
+                else if (style == 7)   // upright figure (faces the player): arms flap up and down, tail sways side to side, hair sways
+                {
+                    float reach = max(0.0, abs(sideN) - 0.30);
+                    float arms = smoothstep(0.30, 0.80, abs(sideN)) * smoothstep(0.30, 0.60, h);
+                    float swing = time + (1.0 - right) * 1.3;
+                    p += u * (A * 1.5 * arms * reach * sin(swing));
+                    p += s * (A * 0.5 * arms * reach * sign(sideN) * cos(swing));
+                    p += f * (A * 0.4 * arms * reach * cos(swing));
+                    float low = saturate(1.0 - h / 0.55);
+                    p += s * (A * 1.0 * low * low * sin(time * 0.9 - (1.0 - h) * 4.0));
+                    p += f * (A * 0.35 * low * sin(time * 0.7 - (1.0 - h) * 3.0));
+                    float top = smoothstep(0.78, 1.0, h);
+                    p += s * (A * 0.22 * top * sin(time * 0.8 + 1.3));
+                    p += u * (A * 0.06 * top * sin(time * 0.6 + 0.4));
+                    p += q * (0.015 * sin(time * 0.5));
+                }
+                else               // tentacle (kraken, faces the player): tentacles curl and swirl, head pulses
+                {
+                    float3 radial = q - f * dot(q, f);
+                    float r = length(radial) / W;
+                    float3 rdir = radial / max(1e-5, length(radial));
+                    float ang = atan2(dot(q, u), dot(q, s));
+                    float arms = smoothstep(0.25, 0.95, r);
+                    p += cross(f, rdir) * (A * 0.7 * arms * r * sin(time - r * 5.0 + ang * 2.0));
+                    p += rdir * (A * 0.25 * arms * sin(time * 1.2 - r * 3.0 + ang));
+                    p += f * (A * 0.3 * arms * r * sin(time * 0.8 - r * 4.0 + ang * 3.0));
+                    float head = 1.0 - smoothstep(0.15, 0.45, r);
+                    p += radial * (_SwimAmp * 0.9 * head * sin(time));
+                }
             }
             return p;
         }

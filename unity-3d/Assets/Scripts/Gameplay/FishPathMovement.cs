@@ -31,6 +31,18 @@ namespace FishShooter.Gameplay
         private bool _boss;
         private Vector3 _bobOffset;
 
+        // ---- Attack lunge (level bosses): halfway across, charge at the screen, shake, pull back, carry on ----
+        [Header("Attack lunge")]
+        public bool AttackLunge;
+        [SerializeField] private float lungeAt = 0.45f;        // how far along the path (0..1)
+        [SerializeField] private float lungeReach = 0.45f;     // share of the distance to the camera it closes
+        private float _lungeT = -1f;
+        private bool _lunged;
+        private Vector3 _lungeOffset;
+        private const float LungeIn = 0.7f, LungeHold = 0.6f, LungeOut = 1.1f;
+
+        private bool Presents => _style == SwimStyle.Crawl || _style == SwimStyle.Upright || _style == SwimStyle.Tentacle;
+
         public void InitializePath(Vector3[] waypoints, float moveSpeed, float turnSpd = 6f)
         {
             if (waypoints == null || waypoints.Length < 2) return;
@@ -81,9 +93,29 @@ namespace FishShooter.Gameplay
                 case SwimStyle.Fish:   rhythm = 1f + 0.3f * Mathf.Sin(t * 1.6f + _phase) + 0.15f * Mathf.Sin(t * 3.7f + _phase * 2f); break; // surge and glide
                 case SwimStyle.Ray:    rhythm = 1f + 0.25f * Mathf.Sin(t * _swimFreq + _phase - 0.8f); break; // each flap pushes
                 case SwimStyle.Whale:  rhythm = 1f + 0.12f * Mathf.Sin(t * _swimFreq + _phase - 0.6f); break;
+                case SwimStyle.Crawl:  rhythm = 1f + 0.35f * Mathf.Sin(t * _swimFreq * 2f + _phase); break;   // each step pushes
                 default:               rhythm = 1f + 0.08f * Mathf.Sin(t * 0.9f + _phase); break;
             }
             float dist = speed * Mathf.Max(0.2f, rhythm) * dt;
+
+            // ---- attack lunge: stop on the path, charge the screen, then pull back ----
+            if (AttackLunge && !_lunged && _u / _segments >= lungeAt) { _lunged = true; _lungeT = 0f; }
+            if (_lungeT >= 0f)
+            {
+                _lungeT += dt;
+                dist = 0f;
+                float total = LungeIn + LungeHold + LungeOut;
+                float k = _lungeT < LungeIn ? Mathf.SmoothStep(0f, 1f, _lungeT / LungeIn)
+                        : _lungeT < LungeIn + LungeHold ? 1f
+                        : 1f - Mathf.SmoothStep(0f, 1f, (_lungeT - LungeIn - LungeHold) / LungeOut);
+                var cam = Camera.main;
+                Vector3 basePos = transform.position - _lungeOffset;
+                Vector3 toward = cam != null ? (cam.transform.position - basePos) : Vector3.back * 20f;
+                _lungeOffset = toward * (lungeReach * k);
+                if (_lungeT >= LungeIn && _lungeT < LungeIn + LungeHold)
+                    _lungeOffset += new Vector3(Mathf.Sin(t * 47f), Mathf.Sin(t * 53f + 1f), 0f) * 0.18f;   // shake while it roars at the player
+                if (_lungeT >= total) { _lungeT = -1f; _lungeOffset = Vector3.zero; }
+            }
 
             // ---- advance along the curve at constant world speed ----
             float dLen = Mathf.Max(0.01f, Derivative(_u).magnitude);
@@ -97,13 +129,15 @@ namespace FishShooter.Gameplay
             Vector3 pos = Point(_u);
             Vector3 tangent = Derivative(_u).normalized;
 
-            // ---- rigid characters bob and tumble ----
+            // ---- rigid characters bob and tumble; upright figures and the kraken bob gently ----
             if (_style == SwimStyle.Rigid)
             {
                 _bobOffset = new Vector3(0f, Mathf.Sin(t * 1.3f + _phase) * 0.35f, Mathf.Sin(t * 0.7f + _phase) * 0.4f);
                 pos += _bobOffset;
             }
-            transform.position = pos;
+            else if (_style == SwimStyle.Upright || _style == SwimStyle.Tentacle)
+                pos += new Vector3(0f, Mathf.Sin(t * 0.9f + _phase) * 0.45f, 0f);
+            transform.position = pos + _lungeOffset;
 
             // ---- bank into turns ----
             float turnRate = Vector3.SignedAngle(_prevTangent, tangent, Vector3.forward) / dt; // deg/sec in screen plane
@@ -116,6 +150,24 @@ namespace FishShooter.Gameplay
 
         private Quaternion TargetRotation(Vector3 tangent, float bank)
         {
+            // Crabs, upright figures and the kraken face the player while they travel (crabs walk sideways),
+            // and every level boss turns to face the player during its attack lunge.
+            if (Presents || _lungeT >= 0f)
+            {
+                var c = Camera.main;
+                Vector3 toCam = c != null ? c.transform.position - transform.position : Vector3.back;
+                toCam.y = 0f;
+                if (toCam.sqrMagnitude < 0.001f) toCam = Vector3.back;
+                toCam.Normalize();
+                Vector3 flat = new Vector3(tangent.x, 0f, tangent.z).normalized;
+                Vector3 face = _lungeT >= 0f || _style == SwimStyle.Crawl ? toCam : Vector3.Slerp(toCam, flat, 0.35f).normalized;
+                Quaternion r = Quaternion.LookRotation(face, Vector3.up);
+                float tt = Time.time;
+                if (_style == SwimStyle.Crawl) r *= Quaternion.Euler(0f, Mathf.Sin(tt * _swimFreq * 2f + _phase) * 4f, Mathf.Sin(tt * _swimFreq + _phase) * 3f);
+                else if (_style == SwimStyle.Upright) r *= Quaternion.Euler(Mathf.Sin(tt * 0.7f + _phase) * 4f, 0f, Mathf.Sin(tt * 0.9f + _phase) * 5f);
+                else if (_style == SwimStyle.Tentacle) r *= Quaternion.Euler(0f, 0f, Mathf.Sin(tt * 0.5f + _phase) * 12f);
+                return r;
+            }
             Vector3 look = tangent;
             var cam = Camera.main;
             if (cam != null)
