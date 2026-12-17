@@ -41,6 +41,7 @@ namespace FishShooter.Gameplay
             _netMaterial.SetColor("_EmissionColor", new Color(0.1f, 0.8f, 1.0f) * 3.0f);
             _netMaterial.EnableKeyword("_EMISSION");
             _renderer.sharedMaterial = _netMaterial;
+            _renderer.enabled = false;   // no glowing ball over the characters; the catch effects show the hit
         }
 
         public void Setup(float radius, float damage, int bet)

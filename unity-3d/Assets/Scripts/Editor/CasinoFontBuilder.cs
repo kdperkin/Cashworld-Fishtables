@@ -30,7 +30,7 @@ namespace FishShooter.EditorTools
             MakeStyle(CasinoText.Style.Title,   bungee, 0.30f, C(40, 0, 60),    new Color(1f, 0.55f, 0.05f, 0.75f), 0.55f, true);
             MakeStyle(CasinoText.Style.Win,     lilita, 0.28f, C(90, 30, 0),    new Color(1f, 0.6f, 0.0f, 0.7f),    0.5f,  true);
             MakeStyle(CasinoText.Style.Warning, bungee, 0.30f, C(60, 0, 10),    new Color(1f, 0.1f, 0.15f, 0.8f),   0.6f,  true);
-            MakeStyle(CasinoText.Style.Timer,   lilita, 0.26f, C(0, 50, 20),    new Color(0.2f, 1f, 0.4f, 0.6f),    0.45f, true);
+            MakeStyle(CasinoText.Style.Timer,   bungee, 0.26f, C(0, 50, 20),    new Color(0.2f, 1f, 0.4f, 0.6f),    0.45f, true);
             MakeStyle(CasinoText.Style.Combo,   lilita, 0.28f, C(60, 0, 50),    new Color(1f, 0.2f, 0.85f, 0.7f),   0.5f,  true);
             MakeStyle(CasinoText.Style.Info,    lilita, 0.30f, C(5, 20, 50),    new Color(0.3f, 0.85f, 1f, 0.35f),  0.3f,  true);
             MakeStyle(CasinoText.Style.Tag,     lilita, 0.32f, C(0, 0, 0),      new Color(0f, 0f, 0f, 0f),           0f,    true);

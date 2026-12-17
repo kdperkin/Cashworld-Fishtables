@@ -143,7 +143,7 @@ namespace FishShooter.Gameplay
             while (time < duration)
             {
                 time += Time.unscaledDeltaTime;
-                t.color = new Color(1f, 1f, 1f, 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(time * 6f)));
+                t.color = new Color(1f, 1f, 1f, 0.75f + 0.25f * Mathf.Abs(Mathf.Sin(time * 6f)));   // blinks but stays readable
                 yield return null;
             }
             t.gameObject.SetActive(false);

@@ -30,7 +30,7 @@ namespace FishShooter.Gameplay
             { Style.Title,   new Look { font = "Bungee",    top = new Color(1f, 1f, 0.85f),     bottom = new Color(1f, 0.72f, 0.1f),  gradient = true } },
             { Style.Win,     new Look { font = "LilitaOne", top = new Color(1f, 0.97f, 0.62f),  bottom = new Color(1f, 0.66f, 0.0f),  gradient = true } },
             { Style.Warning, new Look { font = "Bungee",    top = new Color(1f, 0.62f, 0.55f),  bottom = new Color(1f, 0.08f, 0.2f),  gradient = true } },
-            { Style.Timer,   new Look { font = "LilitaOne", top = new Color(0.82f, 1f, 0.5f),   bottom = new Color(0.12f, 0.88f, 0.4f), gradient = true } },
+            { Style.Timer,   new Look { font = "Bungee", top = new Color(0.82f, 1f, 0.5f),   bottom = new Color(0.12f, 0.88f, 0.4f), gradient = true } },
             { Style.Combo,   new Look { font = "LilitaOne", top = new Color(1f, 0.75f, 1f),     bottom = new Color(1f, 0.15f, 0.75f), gradient = true } },
             { Style.Info,    new Look { font = "LilitaOne", top = new Color(0.9f, 1f, 1f),      bottom = new Color(0.45f, 0.88f, 1f), gradient = true } },
             { Style.Tag,     new Look { font = "LilitaOne", top = Color.white,                  bottom = Color.white,                 gradient = false } },
@@ -65,7 +65,7 @@ namespace FishShooter.Gameplay
             if (mat != null) t.fontSharedMaterial = mat;
             t.spriteAsset = null;
             t.fontStyle = FontStyles.Normal;          // the fonts are already heavy; faux-bold would blur them
-            t.characterSpacing = s == Style.Title || s == Style.Warning ? 2f : 1f;
+            t.characterSpacing = s == Style.Title || s == Style.Warning || s == Style.Timer ? 2f : 1f;
 
             Color top = look.top, bottom = look.bottom;
             if (tint.HasValue && (s == Style.Title || s == Style.Tag))
