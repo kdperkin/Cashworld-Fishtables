@@ -24,7 +24,8 @@ namespace FishShooter.UI
         private Image[] _cells;
         private int _charge;
         private const int Cells = 12;
-        private GameObject _settings, _pausePanel;
+        private GameObject _settings, _pausePanel, _picker;
+        private bool _choosing;
         private Coroutine _toastRoutine;
         private PlayerCannon _cannon;
 
@@ -207,6 +208,7 @@ namespace FishShooter.UI
             HotSpot(exit, OnExit);
 
             BuildSettings();
+            BuildPicker();
             BuildPausePanel();
         }
 
@@ -258,16 +260,68 @@ namespace FishShooter.UI
 
         private void BuildSettings()
         {
-            _settings = Panel("SettingsPanel", "SETTINGS", 460, 330);
-            PanelButton(_settings, "SOUND ON / OFF", 90, 340, OnSound);
-            PanelButton(_settings, CashWorldServer.Online ? "SIGN OUT" : "SIGN IN", 160, 340, () =>
+            _settings = Panel("SettingsPanel", "SETTINGS & HOW TO PLAY", 760, 900);
+            var prt = _settings.transform;
+            var help = Label(Place("Help", 34, 62, 692, 620, prt), CasinoText.Style.Info, 22);
+            help.alignment = TextAlignmentOptions.TopLeft;
+            help.enableWordWrapping = true;
+            help.text =
+                "<color=#FFD35A><b>CONTROLS</b></color>\n" +
+                "Tap a fish to aim and fire. Tapping a fish also locks on to it.\n" +
+                "BET - / + : change your bet.\n" +
+                "GUN POWER - / + : a brighter laser. It does not change your bet.\n" +
+                "WEAPON : switch between the cannon and any blaster you have unlocked.\n" +
+                "SOUND : mute or unmute the music and sound effects.\n\n" +
+                "<color=#FFD35A><b>SPACE BLASTER CHARGE</b></color>\n" +
+                "Every shot fills one cell. When all 12 cells are full, pick one special blaster. Catches do not empty the bar.\n\n" +
+                "<color=#FFD35A><b>BLASTERS</b></color>\n" +
+                "<b>CANNON</b> : the normal shot. Always available.\n" +
+                "<b>FIRE BLASTER</b> : fires twice as fast. Strong against bosses.\n" +
+                "<b>TARGET LOCK</b> : locks on to the fish you tapped and keeps firing at it.\n" +
+                "<b>STRAIGHT LASER</b> : hold your finger down and the laser keeps firing. Best for boss fights.\n\n" +
+                "Every catch is still paid by the game's rules, whichever blaster you use.";
+            PanelButton(_settings, "SOUND ON / OFF", 692, 340, OnSound);
+            PanelButton(_settings, CashWorldServer.Online ? "SIGN OUT" : "SIGN IN", 760, 340, () =>
             {
                 if (CashWorldServer.Online) { CashWorldServer.Instance.Logout(); GameManager.Instance?.UseLocalBalance(); }
                 FindAnyObjectByType<CashWorldLogin>()?.OpenSignIn();
                 _settings.SetActive(false);
             });
-            PanelButton(_settings, "CLOSE", 240, 220, () => _settings.SetActive(false));
+            PanelButton(_settings, "CLOSE", 828, 220, () => _settings.SetActive(false));
             _settings.SetActive(false);
+        }
+
+        // ---------------- Special blaster picker (opens when SPACE BLASTER is full) ----------------
+
+        private void BuildPicker()
+        {
+            _picker = Panel("WeaponPicker", "BLASTER CHARGED - CHOOSE ONE", 620, 420);
+            var prt = _picker.transform;
+            var note = Label(Place("Note", 30, 66, 560, 40, prt), CasinoText.Style.Info, 22);
+            note.text = "Pick one. Your charge bar then empties.";
+            PanelButton(_picker, "FIRE BLASTER", 120, 420, () => PickWeapon(PlayerCannon.Weapon.FireBlaster));
+            PanelButton(_picker, "TARGET LOCK", 200, 420, () => PickWeapon(PlayerCannon.Weapon.LockOn));
+            PanelButton(_picker, "STRAIGHT LASER", 280, 420, () => PickWeapon(PlayerCannon.Weapon.StraightLaser));
+            _picker.SetActive(false);
+        }
+
+        private void OpenPicker()
+        {
+            _choosing = true;
+            _picker.SetActive(true);
+            GameManager.InputBlocked = true;
+        }
+
+        private void PickWeapon(PlayerCannon.Weapon w)
+        {
+            PlayerCannon.Unlock(w);
+            FindAnyObjectByType<PlayerCannon>()?.Select(w);
+            _choosing = false;
+            _picker.SetActive(false);
+            GameManager.InputBlocked = false;
+            _charge = 0;
+            ShowCharge();
+            Toast("UNLOCKED: " + PlayerCannon.WeaponLabel(w));
         }
 
         private void BuildPausePanel()
@@ -330,6 +384,7 @@ namespace FishShooter.UI
         {
             _charge = Mathf.Min(Cells, _charge + 1);
             ShowCharge();
+            if (_charge >= Cells && !_choosing) OpenPicker();   // full: choose a special blaster
         }
 
         private void OnCaught(FishCreature fish, long amount)
@@ -347,8 +402,7 @@ namespace FishShooter.UI
                 foreach (var c in _cells) c.color = new Color(0.3f, 0.95f, 1f, 1f);
                 yield return new WaitForSecondsRealtime(0.07f);
             }
-            _charge = 0;
-            ShowCharge();
+            ShowCharge();   // catches flash the bar; they no longer empty it
         }
 
         private void ShowCharge()

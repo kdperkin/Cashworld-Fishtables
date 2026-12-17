@@ -15,7 +15,12 @@ namespace FishShooter.Gameplay
     /// </summary>
     public class PlayerCannon : MonoBehaviour
     {
-        public enum Weapon { Cannon, MachineGun, LockOn }
+        public enum Weapon { Cannon, FireBlaster, LockOn, StraightLaser }
+
+        /// Special blasters the player has unlocked from the SPACE BLASTER charge. The cannon is always there.
+        private static readonly HashSet<Weapon> _unlocked = new HashSet<Weapon>();
+        public static bool IsUnlocked(Weapon w) => w == Weapon.Cannon || _unlocked.Contains(w);
+        public static void Unlock(Weapon w) { if (w != Weapon.Cannon) _unlocked.Add(w); }
 
         [Header("Aiming")]
         [SerializeField] private Transform turretPivot;
@@ -27,7 +32,8 @@ namespace FishShooter.Gameplay
         [Header("Weapon")]
         [SerializeField] private Weapon weapon = Weapon.Cannon;
         [SerializeField] private float cannonRate = 6f;
-        [SerializeField] private float machineGunRate = 10f;
+        [Tooltip("Shots per second while the straight laser is held down.")]
+        [SerializeField] private float laserRate = 16f;
         [SerializeField] private float lockOnRate = 5f;
         [SerializeField] private float damagePerBetRatio = 1.0f;
 
@@ -67,7 +73,7 @@ namespace FishShooter.Gameplay
         public bool AutoFire
         {
             get => weapon != Weapon.Cannon;
-            set => weapon = value ? Weapon.MachineGun : Weapon.Cannon;
+            set { if (!value) weapon = Weapon.Cannon; }
         }
 
         private void Awake()
@@ -150,7 +156,7 @@ namespace FishShooter.Gameplay
 
         private void HandleHold()
         {
-            if (weapon != Weapon.MachineGun) return;
+            if (weapon != Weapon.StraightLaser) return;
             var pointer = Pointer.current;
             if (pointer == null || !pointer.press.isPressed || pointer.press.wasPressedThisFrame) return;
             Vector2 screenPos = pointer.position.ReadValue();
@@ -214,7 +220,8 @@ namespace FishShooter.Gameplay
 
         private float CurrentRate()
         {
-            float rate = weapon == Weapon.MachineGun ? machineGunRate : weapon == Weapon.LockOn ? lockOnRate : cannonRate;
+            // the fire blaster shoots twice as fast; the straight laser fires while held
+            float rate = weapon == Weapon.StraightLaser ? laserRate : weapon == Weapon.FireBlaster ? cannonRate * 2f : weapon == Weapon.LockOn ? lockOnRate : cannonRate;
             return rate * BonusModes.FireRateBoost;
         }
 
@@ -269,20 +276,31 @@ namespace FishShooter.Gameplay
 
             var bolt = bullet.transform.Find("LaserBolt");
             if (bolt != null) bolt.GetComponent<FxSprite>()?.SetSizeScale(0.85f + 0.15f * GunPower);
-            SoundManager.Instance?.PlayShoot((int)weapon, weapon == Weapon.MachineGun ? 1.25f : 1f);
+            SoundManager.Instance?.PlayShoot((int)weapon, weapon == Weapon.FireBlaster ? 1.25f : 1f);
             SideBlasters.Instance?.Fire();
             Fired?.Invoke();
         }
 
         // ---------------- Weapons ----------------
 
+        /// <summary>Moves to the next blaster: the cannon, then each unlocked special in turn.</summary>
         public void CycleWeapon()
         {
-            weapon = weapon == Weapon.Cannon ? Weapon.MachineGun : weapon == Weapon.MachineGun ? Weapon.LockOn : Weapon.Cannon;
-            if (weapon != Weapon.LockOn) _lockedTarget = null;
+            var order = new List<Weapon> { Weapon.Cannon };
+            foreach (var w in new[] { Weapon.FireBlaster, Weapon.LockOn, Weapon.StraightLaser }) if (IsUnlocked(w)) order.Add(w);
+            int i = order.IndexOf(weapon);
+            Select(order[(i + 1) % order.Count]);
             SoundManager.Instance?.PlayBetChange();
-            if (weapon == Weapon.Cannon) WinBanner.Show("Cannon_Mode", 1.6f);
-            else if (weapon == Weapon.LockOn) WinBanner.Show("Lock_and_Load", 1.6f);
+        }
+
+        /// <summary>Equips a blaster, if it is unlocked, and shows its banner.</summary>
+        public void Select(Weapon w)
+        {
+            if (!IsUnlocked(w)) return;
+            weapon = w;
+            if (weapon != Weapon.LockOn) _lockedTarget = null;
+            string banner = w == Weapon.Cannon ? "Cannon_Mode" : w == Weapon.FireBlaster ? "Multiplier" : w == Weapon.LockOn ? "Target_Lock" : "Boss_Bonus";
+            WinBanner.Show(banner, 1.6f);
         }
 
         /// <summary>Older name used by the HUD's AUTO button.</summary>
@@ -296,7 +314,7 @@ namespace FishShooter.Gameplay
             TryFire();
         }
 
-        public static string WeaponLabel(Weapon w) => w == Weapon.Cannon ? "CANNON" : w == Weapon.MachineGun ? "MACHINE GUN" : "LOCK-ON";
+        public static string WeaponLabel(Weapon w) => w == Weapon.Cannon ? "CANNON" : w == Weapon.FireBlaster ? "FIRE BLASTER" : w == Weapon.LockOn ? "TARGET LOCK" : "STRAIGHT LASER";
 
         // ---------------- Visuals ----------------
 

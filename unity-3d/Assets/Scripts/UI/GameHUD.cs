@@ -129,7 +129,7 @@ namespace FishShooter.UI
             {
                 var w = _playerCannon != null ? _playerCannon.CurrentWeapon : PlayerCannon.Weapon.Cannon;
                 autoFireText.text = PlayerCannon.WeaponLabel(w);
-                autoFireText.color = w == PlayerCannon.Weapon.Cannon ? Color.white : (w == PlayerCannon.Weapon.MachineGun ? new Color(1f, 0.75f, 0.2f) : new Color(0.3f, 1f, 0.5f));
+                autoFireText.color = w == PlayerCannon.Weapon.Cannon ? Color.white : (w == PlayerCannon.Weapon.FireBlaster ? new Color(1f, 0.75f, 0.2f) : new Color(0.3f, 1f, 0.5f));
             }
         }
 
