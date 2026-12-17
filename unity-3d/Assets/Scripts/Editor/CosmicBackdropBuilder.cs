@@ -1,0 +1,156 @@
+#if UNITY_EDITOR
+using FishShooter.Environment;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace FishShooter.EditorTools
+{
+    /// <summary>
+    /// Builds the five cosmic-ocean backgrounds and their planets into the open scene.
+    /// Menu: CashWorld > Build Cosmic Backdrops (5 themes).  Preview: CashWorld > Preview Backdrop 1..5.
+    /// The game blends to the next background each time a level boss arrives.
+    /// </summary>
+    public static class CosmicBackdropBuilder
+    {
+        const string Folder = "Assets/Art/Background";
+
+        static Color C(string hex) { ColorUtility.TryParseHtmlString(hex, out var c); return c; }
+
+        [MenuItem("CashWorld/Build Cosmic Backdrops (5 themes)")]
+        public static void Build()
+        {
+            CosmicOceanBuilder.Build();   // sky material + bubbles
+            var planetMat = Mat("CosmicPlanet.mat", "CashWorld/CosmicPlanet");
+            var ringMat = Mat("CosmicRing.mat", "CashWorld/CosmicRing");
+            var sky = AssetDatabase.LoadAssetAtPath<Material>(Folder + "/CosmicOceanSky.mat");
+
+            var old = GameObject.Find("CosmicBackdrop");
+            if (old != null) Object.DestroyImmediate(old);
+            var root = new GameObject("CosmicBackdrop");
+            var env = GameObject.Find("Environment_SpaceUnderwater");
+            if (env != null) root.transform.SetParent(env.transform, false);
+            var dir = root.AddComponent<CosmicBackdropDirector>();
+            dir.skyMaterial = sky;
+
+            // 1. Sapphire Abyss - the original look: violet surface, a gold ringed giant and a blue moon
+            var t = Theme(dir, root, "1 Sapphire Abyss",
+                "#5A1F94", "#0A2A6B", "#01040F", "#F24DF2", "#FFB847", "#40BFFF", "#8CCBFF", "#0A1A42",
+                "#5C4D9E", "#1F3D80", "#080D24", 1.3f, 1f, 0.8f, 0.7f);
+            Planet(t, planetMat, ringMat, "Gold Giant", new Vector3(61, 38, 95), 34, CosmicPlanet.Style.Gas,
+                "#5A2E12", "#D9893A", "#FFE2A8", "#FFC27A", 1.2f, 2.2f, 0.28f, "#0A2A6B", true, "#F2D49B", "#A3784A");
+            Planet(t, planetMat, ringMat, "Blue Moon", new Vector3(-66, 30, 85), 12, CosmicPlanet.Style.Rocky,
+                "#0D2A5C", "#3D7FD9", "#CFE6FF", "#8FD0FF", 4.4f, 4f, 0.3f, "#0A2A6B");
+            Planet(t, planetMat, ringMat, "Far Pink Moon", new Vector3(-26, 50, 120), 5, CosmicPlanet.Style.Ice,
+                "#6B2A6B", "#D98FD9", "#FFE0FF", "#FFB0FF", 7.7f, 6f, 0.42f, "#0A2A6B");
+
+            // 2. Emerald Nebula Reef - teal water, green and cyan nebulas, a big ocean world rising from below
+            t = Theme(dir, root, "2 Emerald Nebula Reef",
+                "#147A6B", "#063F4D", "#010B0F", "#33FFB2", "#B2FF4D", "#33D9FF", "#9CFFE0", "#06303A",
+                "#3D9E8C", "#145C66", "#04141A", 1.4f, 1.1f, 0.9f, 0.9f);
+            Planet(t, planetMat, ringMat, "Ocean World", new Vector3(-60, 34, 100), 40, CosmicPlanet.Style.Rocky,
+                "#04306B", "#0E8C7A", "#7AE07A", "#7AFFE0", 2.3f, 1.8f, 0.3f, "#063F4D");
+            Planet(t, planetMat, ringMat, "Coral Moon", new Vector3(65, 44, 90), 11, CosmicPlanet.Style.Rocky,
+                "#6B1F3D", "#E0607A", "#FFC2B0", "#FF9EB8", 5.1f, 5f, 0.3f, "#063F4D");
+            Planet(t, planetMat, ringMat, "Jade Gas Giant", new Vector3(34, 56, 125), 16, CosmicPlanet.Style.Gas,
+                "#0D4D33", "#3DB27A", "#D9FFCF", "#B2FFD9", 8.2f, 3f, 0.42f, "#063F4D", true, "#BFFFE0", "#5C9E85");
+
+            // 3. Crimson Inferno Trench - magenta and red water, fire nebulas, a lava world and a ringed violet giant
+            t = Theme(dir, root, "3 Crimson Inferno Trench",
+                "#8C1A4D", "#3D0A2E", "#0A0108", "#FF4D33", "#FFB21A", "#E633FF", "#FFB28C", "#2E0A1F",
+                "#9E3D5C", "#5C1433", "#1A0510", 1.5f, 0.9f, 0.6f, 0.5f);
+            Planet(t, planetMat, ringMat, "Lava World", new Vector3(58, 32, 92), 30, CosmicPlanet.Style.Lava,
+                "#140504", "#4D1A0D", "#FF7A1A", "#FF5A1F", 3.3f, 2.5f, 0.22f, "#3D0A2E");
+            Planet(t, planetMat, ringMat, "Violet Giant", new Vector3(-63, 46, 110), 22, CosmicPlanet.Style.Gas,
+                "#2E0A4D", "#8C33B2", "#FFB2F2", "#FF8CE0", 6.6f, 2f, 0.32f, "#3D0A2E", true, "#FFC2E0", "#8C4D80");
+            Planet(t, planetMat, ringMat, "Ember Moon", new Vector3(-20, 24, 80), 6, CosmicPlanet.Style.Lava,
+                "#1A0805", "#5C2410", "#FFB23D", "#FF8C3D", 9.1f, 6f, 0.25f, "#3D0A2E");
+
+            // 4. Golden Jackpot Deep - royal navy water, gold nebulas, a huge golden ringed planet and two moons
+            t = Theme(dir, root, "4 Golden Jackpot Deep",
+                "#2E2A8C", "#0A1440", "#02030D", "#FFD233", "#FF9E1A", "#B24DFF", "#FFE08C", "#0A1233",
+                "#7A6BB2", "#24336B", "#0A0A1F", 1.6f, 1.3f, 0.9f, 0.8f);
+            Planet(t, planetMat, ringMat, "Jackpot Giant", new Vector3(-53, 40, 100), 44, CosmicPlanet.Style.Gas,
+                "#5C3D05", "#E0A81F", "#FFF0B2", "#FFE07A", 1.9f, 1.6f, 0.24f, "#0A1440", true, "#FFE699", "#B2862E");
+            Planet(t, planetMat, ringMat, "Silver Moon", new Vector3(60, 50, 95), 10, CosmicPlanet.Style.Ice,
+                "#4D5466", "#B2BCCF", "#FFFFFF", "#DDE8FF", 5.6f, 5f, 0.28f, "#0A1440");
+            Planet(t, planetMat, ringMat, "Emerald Moon", new Vector3(73, 22, 85), 7, CosmicPlanet.Style.Rocky,
+                "#053D24", "#1FB26B", "#C2FFD9", "#7AFFB2", 7.3f, 6f, 0.28f, "#0A1440");
+
+            // 5. Arctic Aurora Depths - icy cyan water, aurora green and purple nebulas, an ice world and a pale giant
+            t = Theme(dir, root, "5 Arctic Aurora Depths",
+                "#2E6B9E", "#0A2E5C", "#020814", "#4DFF99", "#B266FF", "#66E0FF", "#D9F5FF", "#0A2440",
+                "#8CB8D9", "#2E5C85", "#0A1426", 1.4f, 1.2f, 1.0f, 1.0f);
+            Planet(t, planetMat, ringMat, "Ice World", new Vector3(63, 36, 95), 32, CosmicPlanet.Style.Ice,
+                "#3D7AB2", "#B2E0FF", "#FFFFFF", "#CFF2FF", 2.8f, 2f, 0.26f, "#0A2E5C");
+            Planet(t, planetMat, ringMat, "Pale Giant", new Vector3(-68, 48, 115), 26, CosmicPlanet.Style.Gas,
+                "#334D8C", "#8CA8E0", "#E0EEFF", "#B2D9FF", 4.9f, 1.6f, 0.34f, "#0A2E5C", true, "#E0F0FF", "#7A99C2");
+            Planet(t, planetMat, ringMat, "Aurora Moon", new Vector3(-31, 26, 82), 8, CosmicPlanet.Style.Rocky,
+                "#1F144D", "#5C3DB2", "#B2FFE0", "#99FFCC", 8.8f, 5f, 0.28f, "#0A2E5C");
+
+            dir.Show(0);
+            EditorSceneManager.MarkSceneDirty(root.scene);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[CashWorld] Built 5 cosmic backdrops with planets. They change each time a level boss arrives.");
+        }
+
+        [MenuItem("CashWorld/Preview Backdrop/1 Sapphire Abyss")] static void P1() => Preview(0);
+        [MenuItem("CashWorld/Preview Backdrop/2 Emerald Nebula Reef")] static void P2() => Preview(1);
+        [MenuItem("CashWorld/Preview Backdrop/3 Crimson Inferno Trench")] static void P3() => Preview(2);
+        [MenuItem("CashWorld/Preview Backdrop/4 Golden Jackpot Deep")] static void P4() => Preview(3);
+        [MenuItem("CashWorld/Preview Backdrop/5 Arctic Aurora Depths")] static void P5() => Preview(4);
+
+        public static void Preview(int i)
+        {
+            var d = Object.FindAnyObjectByType<CosmicBackdropDirector>();
+            if (d == null) { Debug.LogWarning("Run CashWorld > Build Cosmic Backdrops first."); return; }
+            d.Show(i);
+            SceneView.RepaintAll();
+        }
+
+        static Material Mat(string file, string shader)
+        {
+            string path = Folder + "/" + file;
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null) { m = new Material(Shader.Find(shader)); AssetDatabase.CreateAsset(m, path); }
+            m.enableInstancing = false;
+            return m;
+        }
+
+        static CosmicBackdropDirector.Theme Theme(CosmicBackdropDirector d, GameObject root, string name,
+            string top, string mid, string deep, string na, string nb, string nc, string rays, string fog,
+            string amSky, string amEq, string amGround, float nebula, float stars, float rayStrength, float caustics)
+        {
+            var g = new GameObject(name);
+            g.transform.SetParent(root.transform, false);
+            var th = new CosmicBackdropDirector.Theme
+            {
+                name = name, planets = g.transform,
+                top = C(top), mid = C(mid), deep = C(deep), nebulaA = C(na), nebulaB = C(nb), nebulaC = C(nc), rays = C(rays),
+                fog = C(fog), ambientSky = C(amSky), ambientEquator = C(amEq), ambientGround = C(amGround),
+                nebula = nebula, stars = stars, rayStrength = rayStrength, caustics = caustics
+            };
+            d.themes.Add(th);
+            return th;
+        }
+
+        static void Planet(CosmicBackdropDirector.Theme th, Material pm, Material rm, string name, Vector3 pos, float size,
+            CosmicPlanet.Style style, string a, string b, string c, string atmo, float seed, float spin, float haze, string hazeColor,
+            bool ring = false, string ringA = "#FFFFFF", string ringB = "#888888")
+        {
+            var g = new GameObject(name);
+            g.transform.SetParent(th.planets, false);
+            g.transform.localPosition = pos;
+            g.transform.localScale = Vector3.one * size;
+            g.SetActive(false);   // configure before OnEnable builds the parts
+            var p = g.AddComponent<CosmicPlanet>();
+            p.planetMaterial = pm; p.ringMaterial = rm; p.style = style;
+            p.colorA = C(a); p.colorB = C(b); p.colorC = C(c); p.atmosphere = C(atmo);
+            p.seed = seed; p.spin = spin; p.haze = haze; p.hazeColor = C(hazeColor);
+            p.ring = ring; p.ringA = C(ringA); p.ringB = C(ringB);
+            p.ringTilt = new Vector3(14f + seed % 3f * 3f, seed * 13f % 30f, 10f + seed * 5f % 12f);   // close to edge-on, like Saturn
+            g.SetActive(true);
+        }
+    }
+}
+#endif
