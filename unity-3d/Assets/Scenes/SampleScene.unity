@@ -978,6 +978,28 @@ MonoBehaviour:
     prefab: {fileID: 865470220134316009, guid: 3b9740fd48c6649afa4f3706f74dee93, type: 3}
   - characterId: AstroCroc
     prefab: {fileID: 5646907261936530014, guid: c2507b0c02125415db4a6a59f198cff5, type: 3}
+  - characterId: RegalTideOtter
+    prefab: {fileID: 5944494199627307192, guid: b03702b31737141ef9f0048b56d56ae2, type: 3}
+  - characterId: NeonTideDolphin
+    prefab: {fileID: 3929260867246574604, guid: 6304617f686524ddcb0f77030af1a33e, type: 3}
+  - characterId: LionfishJackpot
+    prefab: {fileID: 1508601380143820671, guid: 9476a2e2212f0417ab909322a0471f61, type: 3}
+  - characterId: CelestialMedusa
+    prefab: {fileID: 2856146352216541587, guid: 5bbe2a896458544ad9b95c67bc55857a, type: 3}
+  - characterId: AstralCrownCrab
+    prefab: {fileID: 3669211257527869683, guid: 2687b773093e4498fa4699aaf7832cab, type: 3}
+  - characterId: CyberSharkFrenzy
+    prefab: {fileID: 2534898008577781222, guid: e1361a11bb6e24f60b88f08379bbbcb8, type: 3}
+  - characterId: NeonTreasureMermaid
+    prefab: {fileID: 7456140660859454777, guid: 50567b228a9d74f609e9686a1932b1ab, type: 3}
+  - characterId: CyberKraken
+    prefab: {fileID: 1771329196673140935, guid: d65d1e7812afb4249afe87aa29b9ef43, type: 3}
+  - characterId: NeptunesGoldenDominion
+    prefab: {fileID: 7053306770859706672, guid: e8129f1da84034310b535234a57bc144, type: 3}
+  - characterId: NeonAbyssDragon
+    prefab: {fileID: 4296291504886555914, guid: 6b14c23130a774353b6145e53781ab43, type: 3}
+  - characterId: ThunderjackLeviathan
+    prefab: {fileID: 5835276937606435449, guid: 63d1ae62a91bf4bb2975e97f8c93f2fd, type: 3}
   - characterId: ThunderDragon
     prefab: {fileID: 1273854987117297583, guid: 5a9b17d7c2c9c4fda9d471d85cbdccf4, type: 3}
   fishConfigs:
@@ -1113,6 +1135,8 @@ MonoBehaviour:
   maxSpawnInterval: 1.8
   maxSimultaneousFish: 30
   maxBosses: 2
+  firstLevelBossMinutes: 2
+  levelBossIntervalMinutes: 3
   xMin: -22
   xMax: 22
   yMin: -5
@@ -9707,7 +9731,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &1991041920
 MonoBehaviour:
   m_ObjectHideFlags: 0
