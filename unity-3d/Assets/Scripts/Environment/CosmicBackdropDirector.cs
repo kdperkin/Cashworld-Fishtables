@@ -118,6 +118,7 @@ namespace FishShooter.Environment
             th.planets.gameObject.SetActive(fade > 0.001f);
             th.planets.localScale = Vector3.one * scale;
             foreach (var p in th.planets.GetComponentsInChildren<CosmicPlanet>(true)) p.SetFade(fade);
+            foreach (var d in th.planets.GetComponentsInChildren<FloatingDecor>(true)) d.SetFade(fade);
         }
 
         private static void ApplySky(Theme a, Theme b, float s, Material m)

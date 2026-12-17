@@ -38,16 +38,16 @@ namespace FishShooter.Gameplay
         [SerializeField] private List<FishSpawnConfig> fishConfigs = new List<FishSpawnConfig>();
 
         [Header("Spawn Rate")]
-        [SerializeField] private float minSpawnInterval = 0.6f;
-        [SerializeField] private float maxSpawnInterval = 1.4f;
-        [SerializeField] private int maxSimultaneousFish = 34;
+        [SerializeField] private float minSpawnInterval = 0.4f;
+        [SerializeField] private float maxSpawnInterval = 1.0f;
+        [SerializeField] private int maxSimultaneousFish = 46;
         [SerializeField] private int maxBosses = 2;
 
         [Header("Level bosses (timed, in order, then repeat)")]
         [Tooltip("Minutes of play before the first level boss arrives.")]
-        [SerializeField] private float firstLevelBossMinutes = 2f;
+        [SerializeField] private float firstLevelBossMinutes = 0.5f;
         [Tooltip("Minutes between level bosses. The next one arrives on time whether or not the last one was caught.")]
-        [SerializeField] private float levelBossIntervalMinutes = 3f;
+        [SerializeField] private float levelBossIntervalMinutes = 0.5f;   // a level boss every 30 seconds
 
         [Header("Play Area Bounds")]
         [SerializeField] private float xMin = -22f;
@@ -148,6 +148,7 @@ namespace FishShooter.Gameplay
                 var bossMove = bossGo != null ? bossGo.GetComponent<FishPathMovement>() : null;
                 if (bossMove != null) bossMove.AttackLunge = true;   // charges the screen halfway across
                 bool main = pick.def.Level == levels[levels.Count - 1].def.Level;
+                FishShooter.Audio.SoundManager.Instance?.PlayBossEntrance(pick.def.Name);
                 RaidBanner.Warn($"LEVEL {pick.def.Level}  {pick.def.Name.ToUpper()}{(main ? "  MAIN BOSS" : "")}  LEVEL BONUS x2-x5", main ? new Color(0.4f, 0.9f, 1f) : new Color(1f, 0.75f, 0.2f));
                 i = (i + 1) % levels.Count;
                 yield return new WaitForSeconds(levelBossIntervalMinutes * 60f);
@@ -198,7 +199,7 @@ namespace FishShooter.Gameplay
                 var pick = Pick();
                 if (pick.def == null) continue;
 
-                if (pick.def.Tier == CharacterTier.Small && Random.value < 0.35f) StartCoroutine(School(pick));
+                if (pick.def.Tier == CharacterTier.Small && Random.value < 0.5f) StartCoroutine(School(pick));
                 else Spawn(pick, Path(pick.def), true);
             }
         }
@@ -212,14 +213,19 @@ namespace FishShooter.Gameplay
         private IEnumerator School((SpawnEntry entry, CharacterDef def) pick)
         {
             Vector3[] basePath = Path(pick.def);
-            int count = Random.Range(4, 8);
+            // single file: every fish follows the same curved route, one after another, with a gentle S-wave
+            int count = Random.Range(6, 11);
+            float phase = Random.Range(0f, Mathf.PI * 2f);
             for (int i = 0; i < count; i++)
             {
-                Vector3 offset = new Vector3(Random.Range(-1.5f, 1.5f), Random.Range(-1.3f, 1.3f), Random.Range(-0.3f, 0.3f));
                 var p = new Vector3[basePath.Length];
-                for (int k = 0; k < p.Length; k++) p[k] = basePath[k] + offset;
+                for (int k = 0; k < p.Length; k++)
+                {
+                    float wave = Mathf.Sin(k * 0.45f + phase) * 0.9f;
+                    p[k] = basePath[k] + new Vector3(0f, wave, 0f);
+                }
                 Spawn(pick, p, false);
-                yield return new WaitForSeconds(Random.Range(0.18f, 0.35f));
+                yield return new WaitForSeconds(Random.Range(0.22f, 0.3f));
             }
         }
 
@@ -278,16 +284,72 @@ namespace FishShooter.Gameplay
             if (announce && d.IsBoss)
             {
                 string label = d.PowerUp ? "  POWER UP" : "";
+                FishShooter.Audio.SoundManager.Instance?.PlayBossEntrance(d.Name);
                 RaidBanner.Warn($"WARNING  {d.Name.ToUpper()} APPROACHING{label}", new Color(1f, 0.35f, 0.3f));
             }
             return go;
         }
 
+        // Spaceship: a straight, level flight across the screen (no bobbing, so it doesn't look like it floats)
+        private Vector3[] FlyPath(CharacterDef d)
+        {
+            bool lr = Random.value > 0.5f;
+            float pad = d.Size + 4f;
+            float startX = lr ? xMin - pad : xMax + pad, endX = lr ? xMax + pad : xMin - pad;
+            float y = Random.Range(yMin + 1f, yMax - 1f), z = Mathf.Max(zMax - 1f, 2f);
+            return new[]
+            {
+                new Vector3(startX, y, z),
+                new Vector3(Mathf.Lerp(startX, endX, 0.25f), y, z),
+                new Vector3(Mathf.Lerp(startX, endX, 0.50f), y, z),
+                new Vector3(Mathf.Lerp(startX, endX, 0.75f), y, z),
+                new Vector3(endX, y, z),
+            };
+        }
+
+        // Flamingo: a low strutting walk across the screen, with a small hop on each step
+        private Vector3[] StrutPath(CharacterDef d)
+        {
+            bool lr = Random.value > 0.5f;
+            float pad = d.Size + 4f;
+            float startX = lr ? xMin - pad : xMax + pad, endX = lr ? xMax + pad : xMin - pad;
+            float low = yMin + 1.5f, z = Random.Range(zMin, zMax);
+            return new[]
+            {
+                new Vector3(startX, low, z),
+                new Vector3(Mathf.Lerp(startX, endX, 0.25f), low + 0.9f, z),
+                new Vector3(Mathf.Lerp(startX, endX, 0.50f), low, z),
+                new Vector3(Mathf.Lerp(startX, endX, 0.75f), low + 0.9f, z),
+                new Vector3(endX, low, z),
+            };
+        }
+
+        // Small fish: wavy or zigzag routes across the screen
+        private Vector3[] PatternPath(bool wave)
+        {
+            bool lr = Random.value > 0.5f;
+            float pad = 4f;
+            float startX = lr ? xMin - pad : xMax + pad, endX = lr ? xMax + pad : xMin - pad;
+            float mid = Random.Range(yMin + 2.5f, yMax - 2.5f), z = Random.Range(zMin, zMax);
+            var pts = new Vector3[5];
+            for (int i = 0; i < 5; i++)
+            {
+                float t = i / 4f;
+                float y = wave ? mid + Mathf.Sin(t * Mathf.PI * 3f) * 2.5f : mid + (i % 2 == 0 ? 2.5f : -2.5f);
+                pts[i] = new Vector3(Mathf.Lerp(startX, endX, t), y, z);
+            }
+            return pts;
+        }
+
         private Vector3[] Path(CharacterDef d)
         {
+            if (d.Id == "CosmicSpaceship") return FlyPath(d);
+            if (d.Id == "SpaceFlamingo") return StrutPath(d);
+
             bool big = d.IsBoss || d.Tier == CharacterTier.Large;
             float pad = big ? 8f : 4f;
-            int style = big ? Random.Range(0, 2) : Random.Range(0, 3);
+            int style = big ? Random.Range(0, 2) : Random.Range(0, 5);
+            if (style >= 3) return PatternPath(style == 3);
             // Start and end at different depths so characters drift toward and away from the camera
             float z0 = Random.Range(zMin, zMax), z1 = Random.Range(zMin, zMax);
             if (big) { z0 = Mathf.Max(z0, 0f); z1 = Mathf.Max(z1, 0f); } // bosses stay back so they don't fill the screen

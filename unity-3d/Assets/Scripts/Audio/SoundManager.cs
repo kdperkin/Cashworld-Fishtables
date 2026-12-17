@@ -2,6 +2,8 @@ using UnityEngine;
 
 namespace FishShooter.Audio
 {
+    // Plays the imported CashWorld clips from Assets/Resources/Audio.
+    // Any clip that is missing falls back to the built-in synth tone, so nothing goes silent.
     public class SoundManager : MonoBehaviour
     {
         public static SoundManager Instance { get; private set; }
@@ -15,6 +17,12 @@ namespace FishShooter.Audio
         private AudioClip _coinClip;
         private AudioClip _jackpotClip;
         private AudioClip _betChangeClip;
+
+        // Imported clips, looked up by weapon / boss name.
+        private static readonly string[] WeaponNames = { "Plasma_Blaster", "Frost_Laser", "Quantum_Railgun" };
+        private static readonly string[] BossNames = { "Cash_Leviathan", "Galactic_Mosasaur", "Iron_Kraken_X", "Orbit_Dolphin", "Royal_Sea_Lion", "Tidal_Warshark" };
+
+        public const string AmbienceClip = "Space/Deep_Space_Ambience";
 
         private void Awake()
         {
@@ -34,6 +42,22 @@ namespace FishShooter.Audio
             _ambientSource.volume = 0.3f;
 
             GenerateProceduralAudioClips();
+            StartAmbience();
+        }
+
+        // ---------- Clip loading ----------
+
+        private static AudioClip Imported(string relPath)
+        {
+            return string.IsNullOrEmpty(relPath) ? null : Resources.Load<AudioClip>("Audio/" + relPath);
+        }
+
+        private void StartAmbience()
+        {
+            var clip = Imported(AmbienceClip);
+            if (clip == null) return;
+            _ambientSource.clip = clip;
+            _ambientSource.Play();
         }
 
         private void GenerateProceduralAudioClips()
@@ -103,9 +127,41 @@ namespace FishShooter.Audio
             return clip;
         }
 
+        // ---------- Public API ----------
+
+        // Weapon fire. Cannon uses Plasma Blaster, machine gun uses Frost Laser, lock-on uses Quantum Railgun.
+        public void PlayShoot(int weaponIndex, float pitch = 1.0f)
+        {
+            var clip = Imported("Weapons/" + WeaponNames[Mathf.Clamp(weaponIndex, 0, WeaponNames.Length - 1)] + "_Fire");
+            if (clip != null) PlayClip(clip, pitch);
+            else PlaySFX(_shootClip, pitch);
+        }
+
+        // Kept for existing callers.
         public void PlayShoot(float pitch = 1.0f)
         {
-            PlaySFX(_shootClip, pitch);
+            PlayShoot(0, pitch);
+        }
+
+        public void PlayWeaponReload(int weaponIndex)
+        {
+            PlayClip(Imported("Weapons/" + WeaponNames[Mathf.Clamp(weaponIndex, 0, WeaponNames.Length - 1)] + "_Reload"), 1f);
+        }
+
+        // Boss entrance. Each boss species keeps its own voice.
+        public void PlayBossEntrance(string speciesName)
+        {
+            PlayClip(Imported("Bosses/" + BossFileName(speciesName) + "_Entrance"), 1f);
+        }
+
+        public void PlayBossAttack(string speciesName)
+        {
+            PlayClip(Imported("Bosses/" + BossFileName(speciesName) + "_Attack"), 1f);
+        }
+
+        public void PlayBossDefeat(string speciesName)
+        {
+            PlayClip(Imported("Bosses/" + BossFileName(speciesName) + "_Defeat"), 1f);
         }
 
         public void PlayHit()
@@ -113,20 +169,100 @@ namespace FishShooter.Audio
             PlaySFX(_hitClip, Random.Range(0.9f, 1.15f));
         }
 
+        // Plays any imported clip by its path under Assets/Resources/Audio (e.g. "Space/Warp_Jump").
+        public void PlayImported(string relPath, float pitch = 1f)
+        {
+            PlayClip(Imported(relPath), pitch);
+        }
+
+        // Payout sound by win tier (see WinBanner.TierFor). Louder and richer as the win grows.
+        //   Small   : one coin pickup
+        //   Medium  : coin pile lands
+        //   Big     : gold burst + treasure reveal
+        //   Mega    : chest opens + gem discovery + announcer
+        //   Jackpot : coin shower + treasure unlock + announcer
+        public void PlayWin(int tier, bool isBoss)
+        {
+            switch (tier)
+            {
+                case 0: PlayClip(Imported("Treasure/Gold_Coin_Pickup"), Random.Range(0.98f, 1.02f)); break;
+                case 1: PlayClip(Imported("Treasure/Coin_Pile_Impact"), 1f); break;
+                case 2:
+                    PlayClip(Imported("Treasure/Gold_Burst"), 1f);
+                    PlayClip(Imported("Treasure/Treasure_Reveal"), 1f);
+                    break;
+                case 3:
+                    PlayClip(Imported("Treasure/Treasure_Chest_Open"), 1f);
+                    PlayClip(Imported("Treasure/Rare_Gem_Discovery"), 1f);
+                    PlayAnnouncer();
+                    break;
+                case 4:
+                case 5:
+                    PlayClip(Imported("Treasure/Coin_Shower"), 1f);
+                    PlayClip(Imported("Treasure/Treasure_Unlock"), 1f);
+                    PlayAnnouncer();
+                    break;
+                default:
+                    if (isBoss) PlayClip(Imported("Treasure/Treasure_Reveal"), 1f);
+                    break;
+            }
+        }
+
+        // Female announcer voice line (Assets/Resources/Audio/Announcer/CashWorld_Female_Announcer).
+        public void PlayAnnouncer(string clipName = "CashWorld_Female_Announcer")
+        {
+            PlayClip(Imported("Announcer/" + clipName), 1f);
+        }
+
         public void PlayCatch(bool isBoss = false)
         {
-            if (isBoss) PlaySFX(_jackpotClip, 1.0f);
+            if (isBoss)
+            {
+                var clip = Imported("Treasure/Treasure_Reveal");
+                if (clip != null) PlayClip(clip, 1f);
+                else PlaySFX(_jackpotClip, 1.0f);
+            }
             else PlaySFX(_catchClip, Random.Range(0.95f, 1.05f));
         }
 
         public void PlayCoin()
         {
-            PlaySFX(_coinClip, Random.Range(0.98f, 1.02f));
+            var clip = Imported("Treasure/Gold_Coin_Pickup");
+            if (clip != null) PlayClip(clip, Random.Range(0.98f, 1.02f));
+            else PlaySFX(_coinClip, Random.Range(0.98f, 1.02f));
+        }
+
+        public void PlayJackpot()
+        {
+            PlayClip(Imported("Treasure/Coin_Shower"), 1f);
         }
 
         public void PlayBetChange()
         {
             PlaySFX(_betChangeClip, 1.2f);
+        }
+
+        public void PlayWarp()
+        {
+            PlayClip(Imported("Space/Warp_Jump"), 1f);
+        }
+
+        // ---------- Helpers ----------
+
+        private static string BossFileName(string speciesName)
+        {
+            if (string.IsNullOrEmpty(speciesName)) return BossNames[0];
+            // Stable mapping: the same species always gets the same boss voice.
+            int h = 0;
+            foreach (char c in speciesName) h = (h * 31 + c) & 0x7fffffff;
+            return BossNames[h % BossNames.Length];
+        }
+
+        private void PlayClip(AudioClip clip, float pitch)
+        {
+            if (clip == null || _sfxSource == null) return;
+            _sfxSource.pitch = pitch;
+            _sfxSource.PlayOneShot(clip);
         }
 
         private void PlaySFX(AudioClip clip, float pitch = 1.0f)

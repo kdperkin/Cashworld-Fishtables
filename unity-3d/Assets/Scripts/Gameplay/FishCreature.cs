@@ -217,8 +217,9 @@ namespace FishShooter.Gameplay
                 win = System.Math.Min(win, GalaxyRaidRules.CatchCapCents(Def));
                 if (win > 0) GameManager.Instance?.AddWinnings(win, this);
             }
-            if (IsBoss || win >= (long)bet * 50) SoundManager.Instance?.PlayCatch(true);
-            else if (win > 0) SoundManager.Instance?.PlayCatch(false);
+            int winTier = WinBanner.TierFor(win, bet, IsBoss);
+            SoundManager.Instance?.PlayWin(winTier, IsBoss);
+            if (winTier >= WinBanner.Big) WinBanner.ShowTier(winTier);
 
             // Show the win
             Vector3 pos = transform.position + Vector3.up * 0.6f;
@@ -237,6 +238,7 @@ namespace FishShooter.Gameplay
             if (!fromServer && source == CaptureSource.Player && Def != null && (Def.IsSpecial || Variant != FishVariant.Normal))
                 SpecialAttacks.Trigger(this, bet);
 
+            if (IsBoss) SoundManager.Instance?.PlayBossDefeat(SpeciesName);
             OnDied?.Invoke(this);
             var mover = GetComponent<FishPathMovement>();
             if (mover != null) mover.enabled = false;

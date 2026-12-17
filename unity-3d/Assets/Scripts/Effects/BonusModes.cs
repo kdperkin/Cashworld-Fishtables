@@ -56,6 +56,8 @@ namespace FishShooter.Gameplay
                 {
                     _instance._mult = newMult;
                     RaidBanner.Show("x" + newMult, new Color(1f, 0.5f, 0.15f), 1.0f);
+                    WinBanner.Show("Multiplier", 1.4f);
+                    FishShooter.Audio.SoundManager.Instance?.PlayImported("Synth/Multiplier_Ding", 1f + 0.08f * newMult);
                 }
             }
         }
@@ -68,6 +70,8 @@ namespace FishShooter.Gameplay
             string title = mode == Mode.SolarStorm ? "SOLAR STORM" : "METEOR BLITZ";
             Color color = mode == Mode.SolarStorm ? new Color(1f, 0.45f, 0.15f) : new Color(0.55f, 0.8f, 1f);
             RaidBanner.Show(title, color, 2.2f);
+            WinBanner.Show(mode == Mode.SolarStorm ? "Free_Spins" : "Bonus_Round", 2.2f);
+            FishShooter.Audio.SoundManager.Instance?.PlayImported("Synth/Bonus_Fanfare", 1f);
             GalaxyFx.Shake(0.3f, 0.5f);
 
             while (_left > 0f)
@@ -88,6 +92,11 @@ namespace FishShooter.Gameplay
                 GameManager.Instance?.AddWinnings(bonus, null);
             }
             RaidBanner.ShowWin(title, final, new Color(1f, 0.82f, 0.2f), 3f);
+            if (final > 0)
+            {
+                WinBanner.Show("Bonus_Round", 2.4f);
+                FishShooter.Audio.SoundManager.Instance?.PlayImported("Treasure/Gold_Burst", 1f);
+            }
         }
     }
 }

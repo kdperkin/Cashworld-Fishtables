@@ -21,6 +21,11 @@ namespace FishShooter.Gameplay
             GameManager.InputBlocked = _visible;
         }
 
+        /// <summary>Shows the small corner status (off: the dashboard's SETTINGS has sign in / out).</summary>
+        public static bool ShowCorner = false;
+        /// <summary>Opens the sign-in box (from SETTINGS).</summary>
+        public void OpenSignIn() { _visible = true; _message = ""; }
+
         /// <summary>Same as pressing "Play offline (test balance)". Used by the demo autopilot.</summary>
         public void PlayOffline() { _offline = true; _visible = false; _message = ""; }
 
@@ -42,6 +47,7 @@ namespace FishShooter.Gameplay
 
             if (!_visible)
             {
+                if (!ShowCorner) return;
                 // Small corner status with a sign-out / sign-in button
                 string status = CashWorldServer.Online ? "Signed in (server)" : "Offline test";
                 GUILayout.BeginArea(new Rect(Screen.width - 230 * s, 8 * s, 220 * s, 70 * s));

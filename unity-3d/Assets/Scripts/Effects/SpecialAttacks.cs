@@ -77,6 +77,8 @@ namespace FishShooter.Gameplay
         private IEnumerator SupernovaBomb(Vector3 pos, int bet)
         {
             RaidBanner.Show("SUPERNOVA BOMB!", new Color(1f, 0.55f, 0.1f));
+            WinBanner.Show("Catch_All", 2.2f);
+            FishShooter.Audio.SoundManager.Instance?.PlayImported("Space/Cosmic_Storm", 1f);
             long total = 0;
             var tried = new HashSet<FishCreature>();
             GalaxyFx.Flash(pos, 7.5f, new Color(1f, 0.5f, 0.1f), 0.7f, 6f);
@@ -221,6 +223,8 @@ namespace FishShooter.Gameplay
         private IEnumerator LightningChain(Vector3 pos, int bet)
         {
             RaidBanner.Show("LIGHTNING CHAIN", new Color(0.5f, 0.85f, 1f));
+            WinBanner.Show("Coin_Rush", 2f);
+            FishShooter.Audio.SoundManager.Instance?.PlayImported("Weapons/Quantum_Railgun_Fire", 1.1f);
             int links = Random.Range(4, 11);
             Vector3 last = pos;
             long total = 0;
@@ -295,6 +299,8 @@ namespace FishShooter.Gameplay
         {
             int mult = GalaxyRaidRules.ThunderMultipliers[Random.Range(0, GalaxyRaidRules.ThunderMultipliers.Length)];
             RaidBanner.Show("THUNDER DRAGON", new Color(0.45f, 0.85f, 1f), 2.4f);
+            WinBanner.Show("Boss_Bonus", 2.4f);
+            FishShooter.Audio.SoundManager.Instance?.PlayImported("Weapons/Phoenix_Strike_Fire", 1f);
             GalaxyFx.Shake(0.6f, 2.0f);
             yield return new WaitForSeconds(0.6f);
             RaidBanner.Show("x" + mult, new Color(1f, 0.9f, 0.3f), 1.6f);
@@ -324,6 +330,8 @@ namespace FishShooter.Gameplay
         public static void AwakenAttack(Vector3 pos, string bossName, int multiplier)
         {
             RaidBanner.Show($"AWAKEN ATTACK x{multiplier}", new Color(1f, 0.4f, 0.2f), 2.4f);
+            WinBanner.Show("Boss_Bonus", 2.4f);
+            FishShooter.Audio.SoundManager.Instance?.PlayBossAttack(bossName);
             GalaxyFx.Flash(pos, 9f, new Color(1f, 0.45f, 0.15f), 0.9f, 7f);
             GalaxyFx.Shake(0.7f, 1.0f);
         }

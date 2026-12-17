@@ -119,7 +119,7 @@ namespace FishShooter.Gameplay
             t.outlineColor = new Color32(20, 0, 40, 255);
             t.enableAutoSizing = true;            // long lines shrink to fit the banner instead of spilling off screen
             t.fontSizeMax = size;
-            t.fontSizeMin = size * 0.4f;
+            t.fontSizeMin = size * 0.18f;          // long messages shrink to fit the screen
             t.enableWordWrapping = false;
             return t;
         }
@@ -147,6 +147,17 @@ namespace FishShooter.Gameplay
             var b = Instance;
             if (b._warnRoutine != null) b.StopCoroutine(b._warnRoutine);
             b._warnRoutine = b.StartCoroutine(b.Blink(b._warning, text, color, duration));
+        }
+
+        /// <summary>Moves the bonus panel onto another canvas (the CashWorld dashboard docks it above the console).</summary>
+        public static void DockBonusPanel(RectTransform parent, Vector2 anchor, Vector2 position, float scale = 1f)
+        {
+            var b = Instance;
+            b._timerPanel.SetParent(parent, false);
+            b._timerPanel.anchorMin = b._timerPanel.anchorMax = anchor;
+            b._timerPanel.pivot = new Vector2(0.5f, 0f);
+            b._timerPanel.anchoredPosition = position;
+            b._timerPanel.localScale = Vector3.one * scale;
         }
 
         public static void SetTimer(string text, Color color)

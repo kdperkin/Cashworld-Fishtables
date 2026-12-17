@@ -90,12 +90,14 @@ namespace FishShooter.Gameplay
         public static void Burst(Vector3 pos, float radius, Color color, float duration)
         {
             Color.RGBToHSV(color, out float h, out float s, out _);
+            bool warm = h < 0.14f || h > 0.92f;
             Kind k = s < 0.25f ? Kind.Singularity
-                   : (h < 0.14f || h > 0.92f) ? Kind.Jackpot
+                   : warm ? (radius >= 4f ? Kind.Jackpot : Kind.Singularity)
                    : (h > 0.22f && h < 0.45f) ? Kind.Vortex
                    : Kind.Singularity;
             float spin = k == Kind.Vortex ? 300f : k == Kind.Singularity ? 160f : 20f;
-            Play(k, pos, radius * 2f, Mathf.Max(0.35f, duration * 1.4f), 0.35f, 1.05f, spin, Random.Range(0f, 360f), null, 1.2f);
+            Color? tint = (k == Kind.Singularity && warm) ? color : (Color?)null;   // small warm hits: an orange spark
+            Play(k, pos, radius * 2f, Mathf.Max(0.35f, duration * 1.4f), 0.35f, 1.05f, spin, Random.Range(0f, 360f), tint, 1.2f);
         }
 
         /// <summary>Adds the Azure Thunder laser bolt to a shot. It points along the shot's flight.</summary>
@@ -120,12 +122,15 @@ namespace FishShooter.Gameplay
     /// <summary>One playing effect card. Faces the camera; pops in, spins and fades out, or rides along with a shot.</summary>
     public class FxSprite : MonoBehaviour
     {
-        private CasinoFx.Kind _kind;
-        private float _height, _life, _t, _from, _to, _spin, _roll, _bright, _tintAmount;
-        private Color _tint = Color.white;
-        private Vector3 _drift;
-        private bool _attached, _useUp;
-        private float _rollOffset, _back;
+        // serialized so copies made with Instantiate (every shot copies the laser bolt) keep their settings
+        [SerializeField] private CasinoFx.Kind _kind;
+        [SerializeField] private float _height, _life, _from, _to, _spin, _roll, _bright, _tintAmount;
+        [SerializeField] private Color _tint = Color.white;
+        [SerializeField] private Vector3 _drift;
+        [SerializeField] private bool _attached, _useUp;
+        [SerializeField] private float _rollOffset, _back;
+        private float _t;
+        private float _sizeScale = 1f;
         private MeshRenderer _r;
         private MaterialPropertyBlock _mpb;
         private Transform _cam;
@@ -151,6 +156,8 @@ namespace FishShooter.Gameplay
             Apply(0f);
         }
 
+        public void SetSizeScale(float s) { _sizeScale = Mathf.Max(0.1f, s); }
+
         public void InitAttached(CasinoFx.Kind k, float height, float bright, float rollOffset, float back, bool useUp = false)
         {
             Build(k);
@@ -161,6 +168,9 @@ namespace FishShooter.Gameplay
 
         private void LateUpdate()
         {
+            if (_r == null) _r = GetComponent<MeshRenderer>();
+            if (_mpb == null) _mpb = new MaterialPropertyBlock();
+            if (_cam == null) { var c = Camera.main; if (c != null) _cam = c.transform; }
             if (_attached) { FollowParent(); return; }
             _t += Time.deltaTime;
             float k = _t / _life;
@@ -194,9 +204,10 @@ namespace FishShooter.Gameplay
             Vector3 lossy = p.lossyScale;
             transform.rotation = _cam.rotation * Quaternion.Euler(0f, 0f, ang);
             // the bolt's tip sits at the shot; the rest trails behind it
-            transform.position = p.position + dir.normalized * _back;
+            float hgt = _height * _sizeScale;
+            transform.position = p.position + dir.normalized * _back * _sizeScale;
             float aspect = CasinoFx.Aspect(_kind);
-            transform.localScale = new Vector3(_height * aspect / Mathf.Max(0.0001f, lossy.x), _height / Mathf.Max(0.0001f, lossy.y), 1f / Mathf.Max(0.0001f, lossy.z));
+            transform.localScale = new Vector3(hgt * aspect / Mathf.Max(0.0001f, lossy.x), hgt / Mathf.Max(0.0001f, lossy.y), 1f / Mathf.Max(0.0001f, lossy.z));
             _mpb.SetColor(TintId, Color.white); _mpb.SetFloat(BrightId, _bright); _mpb.SetFloat(TintAmountId, 0f);
             _r.SetPropertyBlock(_mpb);
         }

@@ -48,7 +48,20 @@ namespace FishShooter.Gameplay
         private readonly List<RaycastResult> _uiHits = new List<RaycastResult>();
 
         public Weapon CurrentWeapon => weapon;
-        public Vector3 MuzzlePosition => firePoint != null ? firePoint.position : (turretPivot != null ? turretPivot.position : transform.position);
+        /// <summary>Set by the CashWorld cannon skin: shots leave from the tip of its barrel.</summary>
+        public Transform MuzzleOverride;
+        public Vector3 MuzzlePosition => MuzzleOverride != null ? MuzzleOverride.position
+            : firePoint != null ? firePoint.position : (turretPivot != null ? turretPivot.position : transform.position);
+        /// <summary>Where the cannon is aiming (the tap, or the locked-on character), if it has aimed yet.</summary>
+        public bool TryGetAim(out Vector3 aim)
+        {
+            aim = _lockedTarget != null && !_lockedTarget.IsDead ? _lockedTarget.transform.position : _aimPoint;
+            return _hasAim;
+        }
+        /// <summary>Raised every time a shot leaves the cannon.</summary>
+        public event System.Action Fired;
+        /// <summary>GUN POWER on the dashboard (1-5): a bigger, brighter laser. It does not change the bet.</summary>
+        public static int GunPower = 1;
 
         /// <summary>Kept for the HUD: true when not on the plain cannon.</summary>
         public bool AutoFire
@@ -119,7 +132,9 @@ namespace FishShooter.Gameplay
 
             _aimPoint = point;
             _hasAim = true;
+            var prevLock = _lockedTarget;
             _lockedTarget = tapped;
+            if (tapped != null && tapped != prevLock) WinBanner.Show("Target_Lock", 1.2f);
             SnapBarrel(point);
 
             // A won Laser Beam fires on the next tap, for free.
@@ -223,7 +238,7 @@ namespace FishShooter.Gameplay
             _fireCooldown = 1f / Mathf.Max(0.1f, CurrentRate());
             _currentRecoil = recoilDistance;
 
-            Vector3 spawnPos = MuzzlePosition + (firePoint == null ? turretPivot.forward * 2.5f : Vector3.zero);
+            Vector3 spawnPos = MuzzlePosition + (firePoint == null && MuzzleOverride == null ? turretPivot.forward * 2.5f : Vector3.zero);
             Vector3 target = _hasAim ? _aimPoint : spawnPos + turretPivot.forward * 20f;
             Vector3 fireDir = target - spawnPos;
             if (fireDir.sqrMagnitude < 0.001f) fireDir = turretPivot.forward;
@@ -252,8 +267,11 @@ namespace FishShooter.Gameplay
             }
             else proj.Prize = GalaxyRaidRules.RollShotPrize(currentBet, FishSpawner.ActiveLevelBoss);
 
-            SoundManager.Instance?.PlayShoot(weapon == Weapon.MachineGun ? 1.25f : 1f);
+            var bolt = bullet.transform.Find("LaserBolt");
+            if (bolt != null) bolt.GetComponent<FxSprite>()?.SetSizeScale(0.85f + 0.15f * GunPower);
+            SoundManager.Instance?.PlayShoot((int)weapon, weapon == Weapon.MachineGun ? 1.25f : 1f);
             SideBlasters.Instance?.Fire();
+            Fired?.Invoke();
         }
 
         // ---------------- Weapons ----------------
@@ -263,6 +281,8 @@ namespace FishShooter.Gameplay
             weapon = weapon == Weapon.Cannon ? Weapon.MachineGun : weapon == Weapon.MachineGun ? Weapon.LockOn : Weapon.Cannon;
             if (weapon != Weapon.LockOn) _lockedTarget = null;
             SoundManager.Instance?.PlayBetChange();
+            if (weapon == Weapon.Cannon) WinBanner.Show("Cannon_Mode", 1.6f);
+            else if (weapon == Weapon.LockOn) WinBanner.Show("Lock_and_Load", 1.6f);
         }
 
         /// <summary>Older name used by the HUD's AUTO button.</summary>
