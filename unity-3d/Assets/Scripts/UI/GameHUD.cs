@@ -42,6 +42,18 @@ namespace FishShooter.UI
 
             UpdateComboDisplay(0, 0f);
             UpdateAutoFireDisplay(false);
+
+            // Game-screen lines use the CashWorld letters. Balance, bet and buttons keep the plain font.
+            var hint = GameObject.Find("ControlsHint");
+            var hintText = hint != null ? hint.GetComponent<TMP_Text>() : null;
+            if (hintText != null)
+            {
+                hintText.enableAutoSizing = true;
+                hintText.fontSizeMax = Mathf.Max(hintText.fontSize, 26f);
+                hintText.fontSizeMin = 12f;
+                hintText.enableWordWrapping = false;
+                CashWorldLetters.Apply(hintText, "CASHWORLD: GALAXY RAID   TAP TO SHOOT   WEAPON BUTTON SWITCHES CANNON / MACHINE GUN / LOCK-ON");
+            }
         }
 
         private void OnDestroy()
@@ -78,7 +90,7 @@ namespace FishShooter.UI
                 if (count > 1)
                 {
                     comboText.gameObject.SetActive(true);
-                    comboText.text = $"COMBO x{count}!";
+                    CashWorldLetters.Apply(comboText, $"COMBO x{count}!");
                 }
                 else
                 {
