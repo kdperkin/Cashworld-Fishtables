@@ -89,5 +89,21 @@ namespace FishShooter.Gameplay
         }
 
         public static string Clean(string text) => string.IsNullOrEmpty(text) ? text : text.Replace(".00", "");
+
+        /// <summary>
+        /// Pop-ups (boss/level banners, big wins, warnings, free-spin timers) use the official CashWorld Casino
+        /// Alphabet letters, spaced out. Characters the alphabet lacks (like ":") use the style's font.
+        /// </summary>
+        public static void ApplyAlphabet(TMP_Text t, string text, Style s, float spacing = 6f)
+        {
+            if (t == null) return;
+            if (CashWorldLetters.Asset == null) { Apply(t, text, s); return; }
+            Dress(t, s);
+            t.enableVertexGradient = false;      // the letters keep their own painted colours
+            t.color = Color.white;
+            t.characterSpacing = spacing;
+            t.wordSpacing = 20f;
+            CashWorldLetters.Apply(t, text);
+        }
     }
 }

@@ -107,7 +107,7 @@ namespace FishShooter.Gameplay
         {
             var b = Instance;
             b._timer.gameObject.SetActive(true);
-            CasinoText.Apply(b._timer, text, CasinoText.Style.Timer);
+            CasinoText.ApplyAlphabet(b._timer, text, CasinoText.Style.Timer);
         }
 
         public static void ClearTimer()
@@ -120,7 +120,7 @@ namespace FishShooter.Gameplay
         private IEnumerator Pop(TextMeshProUGUI t, string text, CasinoText.Style style, Color color, float duration)
         {
             t.gameObject.SetActive(true);
-            CasinoText.Apply(t, text, style, color);
+            CasinoText.ApplyAlphabet(t, text, style);
             float time = 0f;
             while (time < duration)
             {
@@ -138,7 +138,7 @@ namespace FishShooter.Gameplay
         private IEnumerator Blink(TextMeshProUGUI t, string text, Color color, float duration)
         {
             t.gameObject.SetActive(true);
-            CasinoText.Apply(t, text, CasinoText.Style.Warning);
+            CasinoText.ApplyAlphabet(t, text, CasinoText.Style.Warning);
             float time = 0f;
             while (time < duration)
             {
