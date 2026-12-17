@@ -64,6 +64,10 @@ namespace FishShooter.Gameplay
         // Thunder Dragon win multiplier (x1 to x3)
         public static readonly int[] ThunderMultipliers = { 1, 1, 1, 2, 2, 3 };
 
+        // While a level boss is on screen it gets this share of the return and the regular characters share the rest,
+        // so a shot returns the same RTP with or without a boss. Same rule as the server.
+        public const float LevelBossShare = 0.15f;
+
         public static int RollPoints(CharacterDef d)
         {
             int lo = d.MinPoints(Odds), hi = d.MaxPoints(Odds);
@@ -179,28 +183,38 @@ namespace FishShooter.Gameplay
         // ---------- Per-shot outcome ----------
         // Each paid shot is decided once, when it is fired. Every character gets an equal share of the return,
         // so the expected payout per shot is the RTP wherever the fish are. Aim decides how it looks, not whether it pays.
-        private static readonly Dictionary<(int, int, int), (float[] cum, CharacterDef[] defs)> _prizeCache
-            = new Dictionary<(int, int, int), (float[], CharacterDef[])>();
+        private static readonly Dictionary<(int, int, int, string), (float[] cum, CharacterDef[] defs)> _prizeCache
+            = new Dictionary<(int, int, int, string), (float[], CharacterDef[])>();
 
         /// <summary>Decides what a paid shot wins. Returns the character to pay out, or null if the shot pays nothing.</summary>
-        public static CharacterDef RollShotPrize(int bet)
+        public static CharacterDef RollShotPrize(int bet, CharacterDef levelBoss = null)
         {
-            var key = (bet, ChanceLevel, (int)Odds);
+            if (levelBoss != null && !levelBoss.IsLevelBoss) levelBoss = null;
+            var key = (bet, ChanceLevel, (int)Odds, levelBoss != null ? levelBoss.Id : "");
             if (!_prizeCache.TryGetValue(key, out var table))
             {
-                var defs = new CharacterDef[GalaxyRaidPaytable.All.Length];
+                var list = new List<CharacterDef>();
+                foreach (var d in GalaxyRaidPaytable.All) if (!d.IsLevelBoss) list.Add(d);
+                var defs = new CharacterDef[list.Count + (levelBoss != null ? 1 : 0)];
                 var cum = new float[defs.Length];
                 float running = 0f;
+                float baseShare = levelBoss != null ? 1f - LevelBossShare : 1f;
                 // Each character's share of the return, set per character (ReturnShare). Equal shares by default.
                 float totalShare = 0f;
-                foreach (var d in GalaxyRaidPaytable.All) totalShare += Mathf.Max(0f, d.ReturnShare);
-                for (int i = 0; i < defs.Length; i++)
+                foreach (var d in list) totalShare += Mathf.Max(0f, d.ReturnShare);
+                for (int i = 0; i < list.Count; i++)
                 {
-                    var d = GalaxyRaidPaytable.All[i];
+                    var d = list[i];
                     defs[i] = d;
-                    float share = Rtp * Mathf.Max(0f, d.ReturnShare) / Mathf.Max(0.0001f, totalShare);
+                    float share = Rtp * baseShare * Mathf.Max(0f, d.ReturnShare) / Mathf.Max(0.0001f, totalShare);
                     running += share / CappedExpectedMultiplier(d, FishVariant.Normal, bet);
                     cum[i] = running;
+                }
+                if (levelBoss != null)
+                {
+                    running += Rtp * LevelBossShare / CappedExpectedMultiplier(levelBoss, FishVariant.Normal, bet);
+                    defs[defs.Length - 1] = levelBoss;
+                    cum[defs.Length - 1] = running;
                 }
                 if (running > 1f) Debug.LogWarning($"[GalaxyRaid] Prize chances add up to {running:0.00} at bet {Money(bet)}; they must stay under 1.");
                 table = (cum, defs);

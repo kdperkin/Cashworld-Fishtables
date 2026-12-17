@@ -151,7 +151,9 @@ namespace FishShooter.Gameplay
         {
             var t = _ticket;
             if (!t.Done || t.Failed || t.Prize == null || t.WinCents <= 0) return;   // no win, or the shot did not go through
-            var fish = FishSpawner.Instance != null ? FishSpawner.Instance.SpawnPrize(t.Prize, transform.position) : null;
+            // A level boss that was won is the one on screen: catch that one instead of making a new one at the net
+            var fish = t.Prize.IsLevelBoss ? FishSpawner.FindAlive(t.Prize) : null;
+            if (fish == null) fish = FishSpawner.Instance != null ? FishSpawner.Instance.SpawnPrize(t.Prize, transform.position) : null;
             if (fish == null)
             {
                 // No model to show: still credit the server's win on screen
@@ -164,7 +166,8 @@ namespace FishShooter.Gameplay
         private void PayPrize()
         {
             if (_prize == null) return;   // a losing shot: nothing is caught
-            var fish = FishSpawner.Instance != null ? FishSpawner.Instance.SpawnPrize(_prize, transform.position) : null;
+            var fish = _prize.IsLevelBoss ? FishSpawner.FindAlive(_prize) : null;
+            if (fish == null) fish = FishSpawner.Instance != null ? FishSpawner.Instance.SpawnPrize(_prize, transform.position) : null;
             if (fish == null)
             {
                 Debug.LogWarning($"[GalaxyRaid] No prefab for {_prize.Name}; this winning shot could not be paid.");

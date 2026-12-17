@@ -240,13 +240,14 @@ namespace FishShooter.Gameplay
                 // The server decides the shot. The net waits for its answer before it shows a catch.
                 var ticket = new ShotTicket(currentBet);
                 proj.Ticket = ticket;
-                CashWorldServer.Instance.Shot(currentBet / 100, ticket.ShotId, res =>
+                var boss = FishSpawner.ActiveLevelBoss;
+                CashWorldServer.Instance.Shot(currentBet / 100, ticket.ShotId, boss != null ? boss.Id : null, res =>
                 {
                     ticket.Apply(res);
                     GameManager.Instance?.OnServerResult(ticket);
                 });
             }
-            else proj.Prize = GalaxyRaidRules.RollShotPrize(currentBet);
+            else proj.Prize = GalaxyRaidRules.RollShotPrize(currentBet, FishSpawner.ActiveLevelBoss);
 
             SoundManager.Instance?.PlayShoot(weapon == Weapon.MachineGun ? 1.25f : 1f);
             SideBlasters.Instance?.Fire();

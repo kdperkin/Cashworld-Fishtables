@@ -43,6 +43,12 @@ namespace FishShooter.Gameplay
         [SerializeField] private int maxSimultaneousFish = 34;
         [SerializeField] private int maxBosses = 2;
 
+        [Header("Level bosses (timed, in order, then repeat)")]
+        [Tooltip("Minutes of play before the first level boss arrives.")]
+        [SerializeField] private float firstLevelBossMinutes = 2f;
+        [Tooltip("Minutes between level bosses. The next one arrives on time whether or not the last one was caught.")]
+        [SerializeField] private float levelBossIntervalMinutes = 3f;
+
         [Header("Play Area Bounds")]
         [SerializeField] private float xMin = -22f;
         [SerializeField] private float xMax = 22f;
@@ -91,6 +97,76 @@ namespace FishShooter.Gameplay
             }
             if (_pool.Count == 0) Debug.LogWarning("[Galaxy Raid] FishSpawner roster is empty. Run CashWorld > Rebuild Character Prefabs.");
             StartCoroutine(SpawnLoop());
+            StartCoroutine(LevelBossLoop());
+        }
+
+        // ---------------- Level bosses ----------------
+
+        /// <summary>The level boss on screen right now, or null. Shots send this to the server.</summary>
+        public static CharacterDef ActiveLevelBoss
+        {
+            get
+            {
+                var f = FindAliveLevelBoss();
+                return f != null ? f.Def : null;
+            }
+        }
+
+        public static FishCreature FindAliveLevelBoss()
+        {
+            foreach (var f in FishCreature.Active)
+                if (f != null && !f.IsDead && f.Def != null && f.Def.IsLevelBoss) return f;
+            return null;
+        }
+
+        /// <summary>The on-screen fish of this character, if one is alive.</summary>
+        public static FishCreature FindAlive(CharacterDef d)
+        {
+            if (d == null) return null;
+            foreach (var f in FishCreature.Active)
+                if (f != null && !f.IsDead && f.Def == d) return f;
+            return null;
+        }
+
+        private IEnumerator LevelBossLoop()
+        {
+            var levels = new List<(SpawnEntry entry, CharacterDef def)>();
+            foreach (var p in _pool) if (p.def.IsLevelBoss) levels.Add(p);
+            levels.Sort((a, b) => a.def.Level.CompareTo(b.def.Level));
+            if (levels.Count == 0) yield break;
+
+            yield return new WaitForSeconds(firstLevelBossMinutes * 60f);
+            int i = 0;
+            while (true)
+            {
+                var pick = levels[i];
+                // One level boss at a time: wait for the last one to leave or be caught before the next arrives
+                while (FindAliveLevelBoss() != null) yield return new WaitForSeconds(1f);
+                Spawn(pick, BossPath(pick.def), false);
+                bool main = pick.def.Level == levels[levels.Count - 1].def.Level;
+                RaidBanner.Warn($"LEVEL {pick.def.Level}  {pick.def.Name.ToUpper()}{(main ? "  MAIN BOSS" : "")}  LEVEL BONUS x2-x5", main ? new Color(0.4f, 0.9f, 1f) : new Color(1f, 0.75f, 0.2f));
+                i = (i + 1) % levels.Count;
+                yield return new WaitForSeconds(levelBossIntervalMinutes * 60f);
+            }
+        }
+
+        /// <summary>A slow, wide crossing for a level boss: enters off one side, drifts gently, leaves off the other.</summary>
+        private Vector3[] BossPath(CharacterDef d)
+        {
+            bool leftToRight = Random.value > 0.5f;
+            float pad = d.Size + 4f;
+            float startX = leftToRight ? xMin - pad : xMax + pad, endX = leftToRight ? xMax + pad : xMin - pad;
+            float mid = (yMin + yMax) * 0.5f;
+            float y0 = mid + Random.Range(-1.5f, 1.5f), y1 = mid + Random.Range(-1.5f, 1.5f);
+            float z = Mathf.Max(zMax - 1f, 2f);   // stays toward the back so the big body doesn't cover the screen
+            return new[]
+            {
+                new Vector3(startX, y0, z),
+                new Vector3(Mathf.Lerp(startX, endX, 0.25f), y0 + 1.2f, z),
+                new Vector3(Mathf.Lerp(startX, endX, 0.50f), (y0 + y1) * 0.5f - 1.0f, z),
+                new Vector3(Mathf.Lerp(startX, endX, 0.75f), y1 + 1.0f, z),
+                new Vector3(endX, y1, z),
+            };
         }
 
         private IEnumerator SpawnLoop()
@@ -137,7 +213,7 @@ namespace FishShooter.Gameplay
             foreach (var f in FishCreature.Active)
             {
                 if (f == null || f.Def == null) continue;
-                if (f.Def.IsBoss) bosses++;
+                if (f.Def.IsBoss && !f.Def.IsLevelBoss) bosses++;
                 if (f.Def.IsSpecial) specialsAlive.Add(f.Def.Id);
             }
 
@@ -146,6 +222,7 @@ namespace FishShooter.Gameplay
             foreach (var p in _pool)
             {
                 var d = p.def;
+                if (d.IsLevelBoss) continue;   // level bosses only come from the level timer
                 if (smallOnly && d.Tier != CharacterTier.Small) continue;
                 if (d.IsBoss && bosses >= maxBosses) continue;
                 if (d.IsSpecial && specialsAlive.Contains(d.Id)) continue; // one of each special at a time

@@ -46,7 +46,7 @@ namespace FishShooter.Gameplay
         [Serializable] private class LoginWallet { public double points; }
         [Serializable] private class LoginUser { public string id; public string username; public string role; }
         [Serializable] private class LoginResponse { public string accessToken; public LoginUser user; public LoginWallet wallet; }
-        [Serializable] private class ShotBody { public double bet; public string shotId; }
+        [Serializable] private class ShotBody { public double bet; public string shotId; public string boss; }
 
         /// <summary>The server's answer to one shot. Amounts are whole points (1 point = $1).</summary>
         [Serializable]
@@ -106,19 +106,22 @@ namespace FishShooter.Gameplay
         [Serializable] private class LoginBody { public string username; public string password; }
 
         /// <summary>Asks the server to decide one shot. The bet is debited and any win credited before the callback runs.</summary>
-        public void Shot(int bet, string shotId, Action<ShotResult> done)
+        public void Shot(int bet, string shotId, Action<ShotResult> done) => Shot(bet, shotId, null, done);
+
+        /// <summary>boss = id of the level boss on screen (or null). It decides which characters can win, not how much a shot returns.</summary>
+        public void Shot(int bet, string shotId, string boss, Action<ShotResult> done)
         {
-            StartCoroutine(ShotRoutine(bet, shotId, done));
+            StartCoroutine(ShotRoutine(bet, shotId, boss, done));
         }
 
-        private IEnumerator ShotRoutine(int bet, string shotId, Action<ShotResult> done)
+        private IEnumerator ShotRoutine(int bet, string shotId, string boss, Action<ShotResult> done)
         {
             if (!IsLoggedIn)
             {
                 done?.Invoke(new ShotResult { shotId = shotId, error = "Not signed in." });
                 yield break;
             }
-            string json = JsonUtility.ToJson(new ShotBody { bet = bet, shotId = shotId });
+            string json = JsonUtility.ToJson(new ShotBody { bet = bet, shotId = shotId, boss = boss ?? "" });
             using (var req = Post("/api/galaxy/shot", json, AccessToken))
             {
                 yield return req.SendWebRequest();
