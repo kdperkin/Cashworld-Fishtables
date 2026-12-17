@@ -83,6 +83,11 @@ namespace FishShooter.Gameplay
 
         public static int RollAwaken() => AwakenMultipliers[Random.Range(0, AwakenMultipliers.Length)];
 
+        // Base-game multiplier: any regular catch has a small chance of x2 or x3. Mirrors the server (rules.js).
+        public const float BaseMultiplierChance = 0.06f;
+        public static readonly int[] BaseMultipliers = { 2, 2, 3 };
+        public static int RollBaseMultiplier() => BaseMultipliers[Random.Range(0, BaseMultipliers.Length)];
+
         /// <summary>Average points a character is worth, including its feature, used to set its catch chance.</summary>
         public static float ExpectedPoints(CharacterDef d, FishVariant v)
         {
@@ -109,6 +114,14 @@ namespace FishShooter.Gameplay
                 foreach (var m in AwakenMultipliers) avgMult += m;
                 avgMult /= AwakenMultipliers.Length;
                 baseEv *= 1f + PowerUpChance * (avgMult - 1f);
+            }
+
+            if (!d.IsSpecial)
+            {
+                float avgBase = 0f;
+                foreach (var m in BaseMultipliers) avgBase += m;
+                avgBase /= BaseMultipliers.Length;
+                baseEv *= 1f + BaseMultiplierChance * (avgBase - 1f);
             }
 
             if (v == FishVariant.Lightning) baseEv += 55f;   // chain of 4-10 small/medium catches

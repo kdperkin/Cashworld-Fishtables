@@ -203,6 +203,10 @@ namespace FishShooter.Gameplay
                 SpecialAttacks.AwakenAttack(transform.position, SpeciesName, awaken);
             }
 
+            // base-game multiplier (regular catches only): x2 or x3, applied to the payout below
+            if (!fromServer && Def != null && !Def.IsSpecial && UnityEngine.Random.value < GalaxyRaidRules.BaseMultiplierChance)
+                awaken *= GalaxyRaidRules.RollBaseMultiplier();
+
             // bet is in cents, so win is in cents: $2.00 bet x 20 = $40.00.
             // No catch pays more than the per-catch cap ($500). GameManager then applies the per-shot cap and paces the rest.
             long win;
