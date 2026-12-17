@@ -8,7 +8,7 @@ namespace FishShooter.EditorTools
     {
         void OnPreprocessAudio()
         {
-            if (!assetPath.Contains("/Resources/Music/")) return;
+            if (!assetPath.Contains("/Resources/Music/") && !assetPath.Contains("/Resources/GameMusic/")) return;
             var imp = (AudioImporter)assetImporter;
             var s = imp.defaultSampleSettings;
             s.loadType = AudioClipLoadType.CompressedInMemory;

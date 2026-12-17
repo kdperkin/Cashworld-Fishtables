@@ -13,6 +13,7 @@ namespace FishShooter.Audio
         private const string MuteKey = "cw_music_muted";
         private const string IndexKey = "cw_music_index";
         public const float Volume = 0.45f;
+        private const string GameTrackPath = "GameMusic/CashWorld_Slot_Machine_Background2";
 
         private static MusicPlayer _instance;
         private AudioSource _src;
@@ -59,11 +60,22 @@ namespace FishShooter.Audio
 
             // apply the saved mute state before anything plays
             SetMuted(Muted);
+
+            // The game plays one track on loop. Fall back to the playlist only if it is missing.
+            var gameTrack = Resources.Load<AudioClip>(GameTrackPath);
+            if (gameTrack != null)
+            {
+                _src.clip = gameTrack;
+                _src.loop = true;
+                _src.Play();
+                return;
+            }
             PlayNext();
         }
 
         private void Update()
         {
+            if (_src.loop) return; // single game track is looping
             if (_tracks == null || _tracks.Length == 0) return;
             if (!_src.isPlaying) PlayNext();
         }
