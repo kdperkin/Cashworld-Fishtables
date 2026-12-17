@@ -43,17 +43,25 @@ namespace FishShooter.UI
             UpdateComboDisplay(0, 0f);
             UpdateAutoFireDisplay(false);
 
-            // Game-screen lines use the CashWorld letters. Balance, bet and buttons keep the plain font.
+            // Casino lettering: each kind of text has its own colour so it is easy to tell apart.
             var hint = GameObject.Find("ControlsHint");
             var hintText = hint != null ? hint.GetComponent<TMP_Text>() : null;
             if (hintText != null)
             {
                 hintText.enableAutoSizing = true;
                 hintText.fontSizeMax = Mathf.Max(hintText.fontSize, 26f);
-                hintText.fontSizeMin = 12f;
+                hintText.fontSizeMin = 14f;
                 hintText.enableWordWrapping = false;
-                CashWorldLetters.Apply(hintText, "CASHWORLD: GALAXY RAID   TAP TO SHOOT   WEAPON BUTTON SWITCHES CANNON / MACHINE GUN / LOCK-ON");
+                CasinoText.Apply(hintText, "TAP TO SHOOT   |   CANNON  •  MACHINE GUN  •  LOCK-ON", CasinoText.Style.Info);
             }
+            CasinoText.Dress(coinsText, CasinoText.Style.Balance);
+            CasinoText.Dress(betText, CasinoText.Style.Bet);
+            CasinoText.Dress(comboText, CasinoText.Style.Combo);
+            // every button label on the HUD canvases (bet -/+, max bet, weapon, side blasters)
+            foreach (var canvas in Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+                foreach (var b in canvas.GetComponentsInChildren<Button>(true))
+                    foreach (var label in b.GetComponentsInChildren<TMP_Text>(true))
+                        CasinoText.Dress(label, CasinoText.Style.Button);
         }
 
         private void OnDestroy()
@@ -90,7 +98,7 @@ namespace FishShooter.UI
                 if (count > 1)
                 {
                     comboText.gameObject.SetActive(true);
-                    CashWorldLetters.Apply(comboText, $"COMBO x{count}!");
+                    CasinoText.Apply(comboText, $"COMBO x{count}!", CasinoText.Style.Combo);
                 }
                 else
                 {

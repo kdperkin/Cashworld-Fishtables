@@ -71,7 +71,6 @@ namespace FishShooter.Gameplay
             t.raycastTarget = false;
             t.outlineWidth = 0.25f;
             t.outlineColor = new Color32(20, 0, 40, 255);
-            if (CashWorldLetters.Asset != null) t.spriteAsset = CashWorldLetters.Asset;   // CashWorld lettering
             t.enableAutoSizing = true;            // long lines shrink to fit the banner instead of spilling off screen
             t.fontSizeMax = size;
             t.fontSizeMin = size * 0.4f;
@@ -85,7 +84,7 @@ namespace FishShooter.Gameplay
         {
             var b = Instance;
             if (b._titleRoutine != null) b.StopCoroutine(b._titleRoutine);
-            b._titleRoutine = b.StartCoroutine(b.Pop(b._title, text, color, duration));
+            b._titleRoutine = b.StartCoroutine(b.Pop(b._title, text, CasinoText.Style.Title, color, duration));
         }
 
         public static void ShowWin(string label, long amount, Color color, float duration = 2.6f)
@@ -94,7 +93,7 @@ namespace FishShooter.Gameplay
             if (b._subRoutine != null) b.StopCoroutine(b._subRoutine);
             string money = FishShooter.Gameplay.GalaxyRaidRules.Money(amount);
             string txt = string.IsNullOrEmpty(label) ? $"WIN {money}" : $"{label}  WIN {money}";
-            b._subRoutine = b.StartCoroutine(b.Pop(b._sub, txt, color, duration));
+            b._subRoutine = b.StartCoroutine(b.Pop(b._sub, txt, CasinoText.Style.Win, color, duration));
         }
 
         public static void Warn(string text, Color color, float duration = 2.5f)
@@ -108,8 +107,7 @@ namespace FishShooter.Gameplay
         {
             var b = Instance;
             b._timer.gameObject.SetActive(true);
-            CashWorldLetters.Apply(b._timer, text);
-            b._timer.color = color;
+            CasinoText.Apply(b._timer, text, CasinoText.Style.Timer);
         }
 
         public static void ClearTimer()
@@ -119,10 +117,10 @@ namespace FishShooter.Gameplay
 
         // ---------------- Animation ----------------
 
-        private IEnumerator Pop(TextMeshProUGUI t, string text, Color color, float duration)
+        private IEnumerator Pop(TextMeshProUGUI t, string text, CasinoText.Style style, Color color, float duration)
         {
             t.gameObject.SetActive(true);
-            CashWorldLetters.Apply(t, text);
+            CasinoText.Apply(t, text, style, color);
             float time = 0f;
             while (time < duration)
             {
@@ -131,8 +129,7 @@ namespace FishShooter.Gameplay
                 float scale = inT < 1f ? Mathf.LerpUnclamped(0.2f, 1f, EaseOutBack(inT)) : 1f + Mathf.Sin(time * 8f) * 0.02f;
                 t.rectTransform.localScale = Vector3.one * scale;
                 float fade = 1f - Mathf.Clamp01((time - (duration - 0.35f)) / 0.35f);
-                var c = color; c.a = fade;
-                t.color = c;
+                t.color = new Color(1f, 1f, 1f, fade);   // the style's own colours, faded
                 yield return null;
             }
             t.gameObject.SetActive(false);
@@ -141,13 +138,12 @@ namespace FishShooter.Gameplay
         private IEnumerator Blink(TextMeshProUGUI t, string text, Color color, float duration)
         {
             t.gameObject.SetActive(true);
-            CashWorldLetters.Apply(t, text);
+            CasinoText.Apply(t, text, CasinoText.Style.Warning);
             float time = 0f;
             while (time < duration)
             {
                 time += Time.unscaledDeltaTime;
-                var c = color; c.a = 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(time * 6f));
-                t.color = c;
+                t.color = new Color(1f, 1f, 1f, 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(time * 6f)));
                 yield return null;
             }
             t.gameObject.SetActive(false);
@@ -227,11 +223,9 @@ namespace FishShooter.Gameplay
                     lr.anchoredPosition = new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * radii[i];
                     lr.localRotation = Quaternion.Euler(0, 0, -k * 360f / n);
                     var t = lbl.AddComponent<TextMeshProUGUI>();
-                    CashWorldLetters.Apply(t, "x" + values[i][k]);
+                    CasinoText.Apply(t, "x" + values[i][k], i == 2 ? CasinoText.Style.Win : CasinoText.Style.Button);
                     t.alignment = TextAlignmentOptions.Center;
-                    t.fontSize = i == 2 ? 40 : 34;
-                    t.fontStyle = FontStyles.Bold;
-                    t.color = i == 2 ? new Color(0.3f, 0.1f, 0f) : Color.white;
+                    t.fontSize = i == 2 ? 42 : 36;
                     t.raycastTarget = false;
                 }
             }

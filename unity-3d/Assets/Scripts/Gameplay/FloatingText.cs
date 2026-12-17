@@ -26,10 +26,9 @@ namespace FishShooter.Gameplay
         public void Setup(string text, Color color, float size = 8f)
         {
             if (_textMesh == null) Awake();
-            CashWorldLetters.Apply(_textMesh, text);
-            _textMesh.color = color;
-            _textMesh.fontSize = size;
-            _initialColor = color;
+            CasinoText.Apply(_textMesh, text, CasinoText.Style.Win);   // money won is always gold
+            _textMesh.fontSize = size * 1.15f;
+            _initialColor = Color.white;
             _velocity = new Vector3(Random.Range(-0.5f, 0.5f), Random.Range(2.0f, 3.5f), Random.Range(-0.2f, 0.2f));
             _timer = 0f;
 
