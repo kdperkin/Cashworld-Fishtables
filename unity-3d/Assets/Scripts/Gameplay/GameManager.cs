@@ -211,7 +211,7 @@ namespace FishShooter.Gameplay
             // Hard limit: no single payment above the per-catch cap (feature and bonus totals included)
             if (!fromServer)
             {
-                amount = Math.Min(amount, GalaxyRaidRules.MaxPayoutPerCatchCents);
+                amount = Math.Min(amount, GalaxyRaidRules.CatchCapCents(fish != null ? fish.Def : null));
                 // Daily player cap and house daily/weekly caps. Anything beyond these is not paid.
                 amount = PayoutLimits.Allow(amount);
                 if (amount <= 0) return;

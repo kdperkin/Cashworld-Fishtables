@@ -27,6 +27,10 @@ namespace FishShooter.Gameplay
 
         // No single catch can pay more than this. Hit odds are adjusted for each bet size so the return stays at the RTP.
         public const long MaxPayoutPerCatchCents = 50000;  // $500.00 per catch
+        public const long MaxPayoutPerLevelBossCatchCents = 500000;  // $5,000.00 per catch for level bosses
+
+        /// <summary>The most one catch of this character can pay (cents).</summary>
+        public static long CatchCapCents(CharacterDef d) => d != null && d.IsLevelBoss ? MaxPayoutPerLevelBossCatchCents : MaxPayoutPerCatchCents;
 
         /// <summary>Formats cents as dollars, e.g. 1240 -> "$12.40".</summary>
         public static string Money(long cents)
@@ -138,7 +142,7 @@ namespace FishShooter.Gameplay
             var key = (d.Id, (int)Odds, v, bet);
             if (_capEvCache.TryGetValue(key, out float cached)) return cached;
 
-            float k = Mathf.Max(1f, MaxPayoutPerCatchCents / (float)Mathf.Max(1, bet)); // the cap, in multiples of the bet
+            float k = Mathf.Max(1f, CatchCapCents(d) / (float)Mathf.Max(1, bet)); // the cap, in multiples of the bet
             float ev;
             if (d.IsSpecial)
             {

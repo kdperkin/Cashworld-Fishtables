@@ -218,7 +218,7 @@ namespace FishShooter.Gameplay
             else
             {
                 win = (long)points * Mathf.Max(1, bet) * Mathf.Max(1, multiplier) * awaken;
-                win = System.Math.Min(win, GalaxyRaidRules.MaxPayoutPerCatchCents);
+                win = System.Math.Min(win, GalaxyRaidRules.CatchCapCents(Def));
                 if (win > 0) GameManager.Instance?.AddWinnings(win, this);
             }
             if (IsBoss || win >= (long)bet * 50) SoundManager.Instance?.PlayCatch(true);
