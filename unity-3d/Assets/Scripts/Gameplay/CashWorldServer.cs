@@ -29,6 +29,37 @@ namespace FishShooter.Gameplay
             go.AddComponent<CashWorldLogin>();
         }
 
+        /// <summary>Fires with the latest wallet balance in dollars (whole points), every few seconds while signed in.
+        /// Redeems made on the website show up here, so the in-game balance follows the redeem.</summary>
+        public static event Action<long> BalanceUpdated;
+
+        [Serializable] private class MeResponse { public double balance; }
+
+        private void Start()
+        {
+            StartCoroutine(BalancePoll());
+        }
+
+        private IEnumerator BalancePoll()
+        {
+            var wait = new WaitForSeconds(5f);
+            while (true)
+            {
+                yield return wait;
+                if (!IsLoggedIn) continue;
+                using (var req = UnityWebRequest.Get(baseUrl + "/api/cashier/me"))
+                {
+                    req.SetRequestHeader("Authorization", "Bearer " + AccessToken);
+                    yield return req.SendWebRequest();
+                    if (req.result != UnityWebRequest.Result.Success) continue;
+                    var me = JsonUtility.FromJson<MeResponse>(req.downloadHandler.text);
+                    if (me == null || me.balance < 0) continue;
+                    Points = (long)me.balance;
+                    BalanceUpdated?.Invoke(Points);
+                }
+            }
+        }
+
         /// <summary>Signs out and returns to the local test balance.</summary>
         public void Logout()
         {

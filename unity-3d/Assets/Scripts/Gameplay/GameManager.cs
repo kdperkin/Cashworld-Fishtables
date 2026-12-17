@@ -89,6 +89,21 @@ namespace FishShooter.Gameplay
             currentBetIndex = Mathf.Clamp(currentBetIndex, 0, _bets.Length - 1);
         }
 
+        private void OnEnable() { CashWorldServer.BalanceUpdated += OnServerBalance; }
+        private void OnDisable() { CashWorldServer.BalanceUpdated -= OnServerBalance; }
+
+        /// <summary>Server balance from the poll (in dollars). Applied only between shots, so a bet in flight is never overwritten.</summary>
+        private void OnServerBalance(long dollars)
+        {
+            if (!ServerMode) return;
+            long cents = dollars * 100;
+            if (_shotsInFlight == 0 && _unshownWinCents == 0 && _queuedCents == 0)
+            {
+                coins = cents; _serverBalanceCents = cents;
+                OnCoinsChanged?.Invoke(coins);
+            }
+        }
+
         private void Start()
         {
             OnCoinsChanged?.Invoke(coins);
