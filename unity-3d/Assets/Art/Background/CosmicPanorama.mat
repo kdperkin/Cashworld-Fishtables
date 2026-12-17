@@ -39,7 +39,7 @@ Material:
     - _EdgeFade: 0.12
     - _Glow: 0.45
     - _Rays: 0.25
-    - _Ripple: 0.004
+    - _Ripple: 0.0012
     - _Strength: 0.68
     - _Twinkle: 0.8
     m_Colors:

@@ -29,8 +29,10 @@ namespace FishShooter.Environment
         public Material skyMaterial;
         public CosmicPanorama panorama;
         [Tooltip("Hyperspace tunnel played during the change. Optional.")] public CosmicWarp warp;
-        [Tooltip("Also change background after this many minutes without a boss change (0 = only on bosses).")]
-        public float switchEveryMinutes = 4f;
+        [Tooltip("The background jumps to the next one on this steady clock, all game long, boss fights included.")]
+        public float switchEveryMinutes = 3f;
+        [Tooltip("A boss arriving also jumps the background, unless a jump happened less than this many seconds ago.")]
+        public float bossJumpMinGapSeconds = 60f;
         [Tooltip("Seconds for the whole jump from one background to the next.")] public float blendSeconds = 3.6f;
         public int startTheme;
 
@@ -56,10 +58,12 @@ namespace FishShooter.Environment
 
         private void Update()
         {
-            var boss = FishSpawner.FindAliveLevelBoss();
-            if (boss != null && boss != _lastBoss) Next();
-            _lastBoss = boss;
+            // steady cycle that never stops (characters and bosses keep moving in front of it)
             if (switchEveryMinutes > 0f && Time.time - _lastSwitch > switchEveryMinutes * 60f) Next();
+            // a new boss gives an extra jump, but never right after another one
+            var boss = FishSpawner.FindAliveLevelBoss();
+            if (boss != null && boss != _lastBoss && Time.time - _lastSwitch > bossJumpMinGapSeconds) Next();
+            _lastBoss = boss;
         }
 
         /// <summary>Blend to the next background.</summary>
@@ -68,7 +72,7 @@ namespace FishShooter.Environment
         public void BlendTo(int index)
         {
             if (index == Current || index < 0 || index >= themes.Count) return;
-            if (_blend != null) StopCoroutine(_blend);
+            if (_blend != null) return;   // finish the jump in progress first
             _lastSwitch = Time.time;
             _blend = StartCoroutine(Blend(Current, index));
         }

@@ -101,16 +101,16 @@ Shader "CashWorld/CosmicOceanSky"
 
                 // Light rays slanting down from the surface, swaying with the water
                 float sx = d.x / max(0.2, d.z) + y * 0.35;
-                float r1 = pow(saturate(sin(sx * 7.0 + sin(t * 0.35) * 0.8) * 0.5 + 0.5), 7.0);
+                float r1 = pow(saturate(sin(sx * 7.0 + sin(t * 0.18) * 0.35) * 0.5 + 0.5), 7.0);
                 float r2 = pow(saturate(sin(sx * 12.0 - t * 0.22 + 1.3) * 0.5 + 0.5), 10.0);
                 float rays = (r1 + r2 * 0.7) * smoothstep(-0.25, 0.55, y);
                 col += _RayColor.rgb * rays * _Rays * 0.22;
 
                 // Rippling caustic light near the surface
-                float c1 = noise3(float3(d.x * 14.0 + t * 0.4, d.z * 14.0, t * 0.6));
-                float c2 = noise3(float3(d.x * 22.0 - t * 0.3, d.z * 22.0 + 3.1, t * 0.5));
+                float c1 = noise3(float3(d.x * 14.0 + t * 0.2, d.z * 14.0, t * 0.3));
+                float c2 = noise3(float3(d.x * 22.0 - t * 0.15, d.z * 22.0 + 3.1, t * 0.25));
                 float caust = pow(saturate(1.0 - abs(c1 - c2) * 4.0), 6.0);
-                col += _RayColor.rgb * caust * smoothstep(0.25, 0.65, y) * _Caustics * 0.35;
+                col += _RayColor.rgb * caust * smoothstep(0.25, 0.65, y) * _Caustics * 0.18;   // light shimmer
 
                 return half4(col, 1.0);
             }

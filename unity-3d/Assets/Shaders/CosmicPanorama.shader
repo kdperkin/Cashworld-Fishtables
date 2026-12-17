@@ -17,7 +17,7 @@ Shader "CashWorld/CosmicPanorama"
         _Depth ("Depth push from brightness", Float) = 10
         _Glow ("Floating highlight layer", Range(0, 2)) = 0.6
         _Twinkle ("Star twinkle", Range(0, 2)) = 0.8
-        _Ripple ("Water ripple", Range(0, 0.02)) = 0.004
+        _Ripple ("Water ripple", Range(0, 0.02)) = 0.0012
         _Rays ("Light rays", Range(0, 1)) = 0.25
         _EdgeFade ("Edge fade", Range(0.01, 0.5)) = 0.12
     }
@@ -78,7 +78,7 @@ Shader "CashWorld/CosmicPanorama"
                 float t = _Time.y;
                 float2 uv = i.uv;
                 // water ripple
-                uv += float2(sin(uv.y * 40.0 + t * 1.3), cos(uv.x * 35.0 + t * 1.1)) * _Ripple;
+                uv += float2(sin(uv.y * 14.0 + t * 0.55), cos(uv.x * 12.0 + t * 0.45)) * _Ripple;   // gentle, slow sway
                 half3 col = PaintF(uv);
 
                 // floating highlight layer: the bright parts, drifting slower than the base = parallax
@@ -96,7 +96,7 @@ Shader "CashWorld/CosmicPanorama"
                 col += bright * (0.5 + 0.5 * sin(t * (1.5 + r * 4.0) + r * 50.0)) * _Twinkle * 0.35;
 
                 // light rays sweeping down
-                float ray = pow(saturate(sin(i.uv.x * 18.0 + i.uv.y * 4.0 + sin(t * 0.3) * 1.5) * 0.5 + 0.5), 8.0) * smoothstep(0.2, 1.0, i.uv.y);
+                float ray = pow(saturate(sin(i.uv.x * 18.0 + i.uv.y * 4.0 + sin(t * 0.15) * 0.6) * 0.5 + 0.5), 8.0) * smoothstep(0.2, 1.0, i.uv.y);
                 col += _Tint.rgb * ray * _Rays * 0.35;
 
                 // keep the play area calm

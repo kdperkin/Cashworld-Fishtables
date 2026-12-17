@@ -103,6 +103,7 @@ namespace FishShooter.EditorTools
             panMat.SetFloat("_CenterDim", 0.45f);
             panMat.SetFloat("_Depth", 3.5f);
             panMat.SetFloat("_Glow", 0.45f);
+            panMat.SetFloat("_Ripple", 0.0012f);   // lightly wavy, same on every background
             var pan = new GameObject("Painted Backdrop");
             pan.transform.SetParent(root.transform, false);
             var cam = Camera.main;
@@ -112,6 +113,7 @@ namespace FishShooter.EditorTools
             var pr = pan.GetComponent<MeshRenderer>();
             pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; pr.receiveShadows = false;
             dir.panorama = pan.AddComponent<CosmicPanorama>();
+            dir.panorama.sway = 1.5f;   // slow, light drift
             for (int i = 0; i < dir.themes.Count; i++)
                 dir.themes[i].painting = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Folder}/Meshy/Backdrop_{i + 1}.png");
 
