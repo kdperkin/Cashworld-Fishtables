@@ -21,6 +21,9 @@ namespace FishShooter.Gameplay
             GameManager.InputBlocked = _visible;
         }
 
+        /// <summary>Same as pressing "Play offline (test balance)". Used by the demo autopilot.</summary>
+        public void PlayOffline() { _offline = true; _visible = false; _message = ""; }
+
         private void Styles()
         {
             if (_box != null) return;

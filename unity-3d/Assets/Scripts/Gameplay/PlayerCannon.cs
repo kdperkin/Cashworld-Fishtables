@@ -265,6 +265,14 @@ namespace FishShooter.Gameplay
         /// <summary>Older name used by the HUD's AUTO button.</summary>
         public void ToggleAutoFire() => CycleWeapon();
 
+        /// <summary>Aim at a point and fire if the cannon is ready. Used by the demo autopilot.</summary>
+        public void AutoShootAt(Vector3 point, FishCreature target)
+        {
+            _aimPoint = point; _hasAim = true; _lockedTarget = target;
+            SnapBarrel(point);
+            TryFire();
+        }
+
         public static string WeaponLabel(Weapon w) => w == Weapon.Cannon ? "CANNON" : w == Weapon.MachineGun ? "MACHINE GUN" : "LOCK-ON";
 
         // ---------------- Visuals ----------------
