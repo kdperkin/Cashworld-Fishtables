@@ -137,6 +137,12 @@ namespace FishShooter.Gameplay
             }
             else if (_style == SwimStyle.Upright || _style == SwimStyle.Tentacle)
                 pos += new Vector3(0f, Mathf.Sin(t * 0.9f + _phase) * 0.45f, 0f);
+            // ---- big fish and bosses sway side to side as they glide, like the golden fish in the reference video ----
+            else if (_style == SwimStyle.Fish && (_boss || speed > 3.0f))
+            {
+                Vector3 side = Vector3.Cross(tangent, Vector3.forward).normalized;
+                pos += side * Mathf.Sin(t * 1.8f + _phase) * (_boss ? 0.6f : 0.35f);
+            }
             transform.position = pos + _lungeOffset;
 
             // ---- bank into turns ----

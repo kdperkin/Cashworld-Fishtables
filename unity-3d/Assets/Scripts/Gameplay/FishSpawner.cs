@@ -221,7 +221,7 @@ namespace FishShooter.Gameplay
                 var p = new Vector3[basePath.Length];
                 for (int k = 0; k < p.Length; k++)
                 {
-                    float wave = Mathf.Sin(k * 0.45f + phase) * 0.9f;
+                    float wave = Mathf.Sin(k * 0.45f + phase) * 1.2f;   // stronger S-curve, as in the video
                     p[k] = basePath[k] + new Vector3(0f, wave, 0f);
                 }
                 Spawn(pick, p, false);
@@ -279,7 +279,9 @@ namespace FishShooter.Gameplay
 
             var mover = go.GetComponent<FishPathMovement>();
             if (mover == null) mover = go.AddComponent<FishPathMovement>();
-            mover.InitializePath(path, d.Speed * Random.Range(0.9f, 1.1f));
+            // level bosses cross more slowly, like the bosses in the reference video
+            float bossSlow = d.IsLevelBoss ? 0.75f : 1f;
+            mover.InitializePath(path, d.Speed * Random.Range(0.9f, 1.1f) * bossSlow);
 
             if (announce && d.IsBoss)
             {
