@@ -97,6 +97,23 @@ namespace FishShooter.EditorTools
             Planet(t, planetMat, ringMat, "Turquoise Giant", new Vector3(-40, 58, 130), 10, CosmicPlanet.Style.Gas,
                 "#0D5C66", "#3DC2CF", "#E0FFF5", "#99FFFF", 6.1f, 2f, 0.5f, "#0A4D66", true, "#E0FFF5", "#7AB2B2");
 
+            // 7. Galaxy Raid Nebula - the dashboard design's world: violet nebula, floating crystal rocks, far-off creatures
+            t = Theme(dir, root, "7 Galaxy Raid Nebula",
+                "#5A2EA8", "#1F1A66", "#05030F", "#D94DFF", "#4DB8FF", "#8C4DFF", "#B8D9FF", "#120D33",
+                "#7A66C2", "#33307A", "#0A0820", 1.2f, 1.2f, 0.5f, 0.35f);
+            const string R = Folder + "/Raid/";
+            Decor(t, R + "Rock_1.png", new Vector3(-50, -2, 26), 5.2f, FloatingDecor.Motion.Float, 0, 0, 1.6f, 3f, 1, 0.12f);
+            Decor(t, R + "Rock_4.png", new Vector3(-60, 24, 44), 4.6f, FloatingDecor.Motion.Float, 0, 0, 1.2f, -4f, 1, 0.2f);
+            Decor(t, R + "Rock_2.png", new Vector3(50, 22, 40), 5.6f, FloatingDecor.Motion.Float, 0, 0, 1.4f, 5f, 1, 0.18f);
+            Decor(t, R + "Rock_3.png", new Vector3(52, -6, 26), 5.6f, FloatingDecor.Motion.Float, 0, 0, 1.8f, -3f, 1, 0.12f);
+            Decor(t, R + "Rock_5.png", new Vector3(22, 30, 64), 3.2f, FloatingDecor.Motion.Float, 0, 0, 1.0f, 6f, 1, 0.3f);
+            Decor(t, R + "Rock_3.png", new Vector3(-28, -12, 58), 2.6f, FloatingDecor.Motion.Float, 0, 0, 1.0f, 4f, 1, 0.3f);
+            Decor(t, R + "Creature_dragon.png", new Vector3(30, 30, 95), 4.6f, FloatingDecor.Motion.Swim, -2.6f, 130f, 2.5f, 0f, -1, 0.35f);
+            Decor(t, R + "Creature_angler.png", new Vector3(-20, 8, 82), 2.0f, FloatingDecor.Motion.Swim, -1.8f, 110f, 1.5f, 0f, -1, 0.35f);
+            Decor(t, R + "Creature_school.png", new Vector3(-60, -2, 66), 1.8f, FloatingDecor.Motion.Swim, 4.5f, 100f, 1.2f, 0f, 1, 0.3f);
+            Decor(t, R + "Creature_jellyfish.png", new Vector3(-40, 0, 72), 2.2f, FloatingDecor.Motion.Rise, 1.1f, 60f, 2.5f, 0f, 1, 0.25f);
+            Decor(t, R + "Creature_jellyfish.png", new Vector3(46, -20, 88), 1.4f, FloatingDecor.Motion.Rise, 0.8f, 60f, 2f, 0f, 1, 0.38f);
+
             // Painted Meshy backdrops on a curved screen far behind the planets
             var panMat = Mat("CosmicPanorama.mat", "CashWorld/CosmicPanorama");
             panMat.SetFloat("_Strength", 0.68f);   // a backdrop, not the show: kept softer than the characters
@@ -130,7 +147,8 @@ namespace FishShooter.EditorTools
             wr.sharedMaterial = warpMat; wr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; wr.receiveShadows = false;
             dir.warp = warpGo.AddComponent<CosmicWarp>();
 
-            dir.Show(0);
+            dir.startTheme = 6;    // open on the Galaxy Raid Nebula (the dashboard design's world)
+            dir.Show(dir.startTheme);
             EditorSceneManager.MarkSceneDirty(root.scene);
             AssetDatabase.SaveAssets();
             Debug.Log("[CashWorld] Built 5 cosmic backdrops with planets. They change each time a level boss arrives.");
@@ -142,6 +160,7 @@ namespace FishShooter.EditorTools
         [MenuItem("CashWorld/Preview Backdrop/4 Golden Jackpot Deep")] static void P4() => Preview(3);
         [MenuItem("CashWorld/Preview Backdrop/5 Arctic Aurora Depths")] static void P5() => Preview(4);
         [MenuItem("CashWorld/Preview Backdrop/6 Atlantis Sunken City")] static void P6() => Preview(5);
+        [MenuItem("CashWorld/Preview Backdrop/7 Galaxy Raid Nebula")] static void P7() => Preview(6);
         [MenuItem("CashWorld/Preview Backdrop/Jump To Next (Play mode)")] static void JumpNext()
         {
             var d = Object.FindAnyObjectByType<CosmicBackdropDirector>();
@@ -154,6 +173,29 @@ namespace FishShooter.EditorTools
             if (d == null) { Debug.LogWarning("Run CashWorld > Build Cosmic Backdrops first."); return; }
             d.Show(i);
             SceneView.RepaintAll();
+        }
+
+        static void Decor(CosmicBackdropDirector.Theme th, string sprite, Vector3 pos, float scale, FloatingDecor.Motion motion,
+            float speed, float range, float bob, float tumble, int artFaces, float haze)
+        {
+            var g = new GameObject(System.IO.Path.GetFileNameWithoutExtension(sprite));
+            g.transform.SetParent(th.planets, false);
+            g.transform.localPosition = pos;
+            g.transform.localScale = Vector3.one * scale;
+            var sr = g.AddComponent<SpriteRenderer>();
+            sr.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(sprite);
+            sr.sortingOrder = 0;                      // drawn after the painted backdrop (lower orders draw first and get covered)
+            var d = g.AddComponent<FloatingDecor>();
+            d.motion = motion; d.speed = speed; d.range = range; d.bob = bob; d.tumble = tumble; d.artFaces = artFaces;
+            d.haze = haze; d.hazeColor = th.mid;
+        }
+
+        static Material DecorMaterial()
+        {
+            string path = Folder + "/DecorSprite.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null) { m = new Material(Shader.Find("Sprites/Default")); AssetDatabase.CreateAsset(m, path); }
+            return m;
         }
 
         static Material Mat(string file, string shader)
