@@ -7,8 +7,8 @@ using UnityEngine;
 namespace FishShooter.EditorTools
 {
     /// <summary>
-    /// Builds the five cosmic-ocean backgrounds and their planets into the open scene.
-    /// Menu: CashWorld > Build Cosmic Backdrops (5 themes).  Preview: CashWorld > Preview Backdrop 1..5.
+    /// Builds the cosmic-ocean backgrounds (six) and their planets into the open scene.
+    /// Menu: CashWorld > Build Cosmic Backdrops.  Preview: CashWorld > Preview Backdrop 1..5.
     /// The game blends to the next background each time a level boss arrives.
     /// </summary>
     public static class CosmicBackdropBuilder
@@ -17,7 +17,7 @@ namespace FishShooter.EditorTools
 
         static Color C(string hex) { ColorUtility.TryParseHtmlString(hex, out var c); return c; }
 
-        [MenuItem("CashWorld/Build Cosmic Backdrops (5 themes)")]
+        [MenuItem("CashWorld/Build Cosmic Backdrops")]
         public static void Build()
         {
             CosmicOceanBuilder.Build();   // sky material + bubbles
@@ -88,6 +88,15 @@ namespace FishShooter.EditorTools
             Planet(t, planetMat, ringMat, "Aurora Moon", new Vector3(-31, 26, 82), 8, CosmicPlanet.Style.Rocky,
                 "#1F144D", "#5C3DB2", "#B2FFE0", "#99FFCC", 8.8f, 5f, 0.28f, "#0A2E5C");
 
+            // 6. Atlantis Sunken City - turquoise water, golden palace (painted), faint planets glimmering through the surface
+            t = Theme(dir, root, "6 Atlantis Sunken City",
+                "#2E9EB2", "#0A4D66", "#021419", "#4DE0FF", "#FFD27A", "#7AFFE0", "#CFF8FF", "#0A3D4D",
+                "#8CD9E0", "#2E7A8C", "#081F26", 1.0f, 0.7f, 1.1f, 1.1f);
+            Planet(t, planetMat, ringMat, "Pearl Moon", new Vector3(-80, 50, 110), 14, CosmicPlanet.Style.Ice,
+                "#7AA8B2", "#E0F5F5", "#FFFFFF", "#CFFFFF", 3.9f, 3f, 0.45f, "#0A4D66");
+            Planet(t, planetMat, ringMat, "Turquoise Giant", new Vector3(-40, 58, 130), 10, CosmicPlanet.Style.Gas,
+                "#0D5C66", "#3DC2CF", "#E0FFF5", "#99FFFF", 6.1f, 2f, 0.5f, "#0A4D66", true, "#E0FFF5", "#7AB2B2");
+
             // Painted Meshy backdrops on a curved screen far behind the planets
             var panMat = Mat("CosmicPanorama.mat", "CashWorld/CosmicPanorama");
             panMat.SetFloat("_Strength", 0.68f);   // a backdrop, not the show: kept softer than the characters
@@ -106,6 +115,19 @@ namespace FishShooter.EditorTools
             for (int i = 0; i < dir.themes.Count; i++)
                 dir.themes[i].painting = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Folder}/Meshy/Backdrop_{i + 1}.png");
 
+            // Hyperspace tunnel for the jump between backgrounds: a big screen between the backdrop and the characters
+            var warpMat = Mat("WarpTunnel.mat", "CashWorld/WarpTunnel");
+            var warpGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            warpGo.name = "Portal Warp";
+            Object.DestroyImmediate(warpGo.GetComponent<Collider>());
+            warpGo.transform.SetParent(root.transform, false);
+            var camPos = cam != null ? cam.transform.position : new Vector3(0, 0, -22);
+            warpGo.transform.position = camPos + Vector3.forward * 62f;
+            warpGo.transform.localScale = new Vector3(150f, 84f, 1f);
+            var wr = warpGo.GetComponent<MeshRenderer>();
+            wr.sharedMaterial = warpMat; wr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; wr.receiveShadows = false;
+            dir.warp = warpGo.AddComponent<CosmicWarp>();
+
             dir.Show(0);
             EditorSceneManager.MarkSceneDirty(root.scene);
             AssetDatabase.SaveAssets();
@@ -117,6 +139,12 @@ namespace FishShooter.EditorTools
         [MenuItem("CashWorld/Preview Backdrop/3 Crimson Inferno Trench")] static void P3() => Preview(2);
         [MenuItem("CashWorld/Preview Backdrop/4 Golden Jackpot Deep")] static void P4() => Preview(3);
         [MenuItem("CashWorld/Preview Backdrop/5 Arctic Aurora Depths")] static void P5() => Preview(4);
+        [MenuItem("CashWorld/Preview Backdrop/6 Atlantis Sunken City")] static void P6() => Preview(5);
+        [MenuItem("CashWorld/Preview Backdrop/Jump To Next (Play mode)")] static void JumpNext()
+        {
+            var d = Object.FindAnyObjectByType<CosmicBackdropDirector>();
+            if (d != null && Application.isPlaying) d.Next(); else Debug.LogWarning("Press Play first.");
+        }
 
         public static void Preview(int i)
         {

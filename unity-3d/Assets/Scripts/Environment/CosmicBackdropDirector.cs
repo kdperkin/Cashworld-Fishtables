@@ -28,9 +28,10 @@ namespace FishShooter.Environment
         public List<Theme> themes = new List<Theme>();
         public Material skyMaterial;
         public CosmicPanorama panorama;
+        [Tooltip("Hyperspace tunnel played during the change. Optional.")] public CosmicWarp warp;
         [Tooltip("Also change background after this many minutes without a boss change (0 = only on bosses).")]
         public float switchEveryMinutes = 4f;
-        [Tooltip("Seconds for one background to blend into the next.")] public float blendSeconds = 4f;
+        [Tooltip("Seconds for the whole jump from one background to the next.")] public float blendSeconds = 3.6f;
         public int startTheme;
 
         public int Current { get; private set; }
@@ -90,7 +91,9 @@ namespace FishShooter.Environment
             while (t < 1f)
             {
                 t = Mathf.Min(1f, t + Time.deltaTime / Mathf.Max(0.1f, blendSeconds));
-                float s = t * t * (3f - 2f * t);
+                // the tunnel builds, peaks in the middle, then fades; the worlds swap while it is strongest
+                if (warp != null) warp.SetIntensity(Mathf.Pow(Mathf.Sin(t * Mathf.PI), 0.6f));
+                float s = warp != null ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.38f, 0.62f, t)) : t * t * (3f - 2f * t);
                 ApplySky(a, b, s, _sky);
                 SetPlanets(a, 1f - s, 1f + s * 0.15f);       // old planets fade back into the deep
                 SetPlanets(b, s, 0.85f + s * 0.15f);         // new planets grow into view
@@ -101,6 +104,7 @@ namespace FishShooter.Environment
                 }
                 yield return null;
             }
+            if (warp != null) warp.SetIntensity(0f);
             _blend = null;
         }
 
