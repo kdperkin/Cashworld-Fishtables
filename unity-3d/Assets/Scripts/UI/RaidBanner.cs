@@ -71,6 +71,11 @@ namespace FishShooter.Gameplay
             t.raycastTarget = false;
             t.outlineWidth = 0.25f;
             t.outlineColor = new Color32(20, 0, 40, 255);
+            if (CashWorldLetters.Asset != null) t.spriteAsset = CashWorldLetters.Asset;   // CashWorld lettering
+            t.enableAutoSizing = true;            // long lines shrink to fit the banner instead of spilling off screen
+            t.fontSizeMax = size;
+            t.fontSizeMin = size * 0.4f;
+            t.enableWordWrapping = false;
             return t;
         }
 
@@ -103,7 +108,7 @@ namespace FishShooter.Gameplay
         {
             var b = Instance;
             b._timer.gameObject.SetActive(true);
-            b._timer.text = text;
+            CashWorldLetters.Apply(b._timer, text);
             b._timer.color = color;
         }
 
@@ -117,7 +122,7 @@ namespace FishShooter.Gameplay
         private IEnumerator Pop(TextMeshProUGUI t, string text, Color color, float duration)
         {
             t.gameObject.SetActive(true);
-            t.text = text;
+            CashWorldLetters.Apply(t, text);
             float time = 0f;
             while (time < duration)
             {
@@ -136,7 +141,7 @@ namespace FishShooter.Gameplay
         private IEnumerator Blink(TextMeshProUGUI t, string text, Color color, float duration)
         {
             t.gameObject.SetActive(true);
-            t.text = text;
+            CashWorldLetters.Apply(t, text);
             float time = 0f;
             while (time < duration)
             {
@@ -222,7 +227,7 @@ namespace FishShooter.Gameplay
                     lr.anchoredPosition = new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * radii[i];
                     lr.localRotation = Quaternion.Euler(0, 0, -k * 360f / n);
                     var t = lbl.AddComponent<TextMeshProUGUI>();
-                    t.text = "x" + values[i][k];
+                    CashWorldLetters.Apply(t, "x" + values[i][k]);
                     t.alignment = TextAlignmentOptions.Center;
                     t.fontSize = i == 2 ? 40 : 34;
                     t.fontStyle = FontStyles.Bold;

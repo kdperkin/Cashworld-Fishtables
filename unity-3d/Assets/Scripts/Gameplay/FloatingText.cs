@@ -26,7 +26,7 @@ namespace FishShooter.Gameplay
         public void Setup(string text, Color color, float size = 8f)
         {
             if (_textMesh == null) Awake();
-            _textMesh.text = text;
+            CashWorldLetters.Apply(_textMesh, text);
             _textMesh.color = color;
             _textMesh.fontSize = size;
             _initialColor = color;

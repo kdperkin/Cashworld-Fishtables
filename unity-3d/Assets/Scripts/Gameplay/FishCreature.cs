@@ -103,7 +103,7 @@ namespace FishShooter.Gameplay
             _tag.enableWordWrapping = false;
             _tag.outlineWidth = 0.2f;
             _tag.outlineColor = Color.black;
-            _tag.text = Def.IsSpecial ? "BONUS" : ValueText(Def);
+            CashWorldLetters.Apply(_tag, Def.IsSpecial ? "BONUS" : ValueText(Def));
             _tag.color = Color.Lerp(Def.Glow, Color.white, 0.5f);
 
             // Place the label just above the top of the model (in local units)
