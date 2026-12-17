@@ -102,6 +102,11 @@ Shader "CashWorld/SwimLit"
                 p += s * (A * (0.35 + tail) * wave);
                 p += u * (A * 0.6 * (0.35 + tail) * w2);
             }
+            else if (style == 5)   // rigid walkers and drifters (flamingo, starfish, seahorse, astronaut): fish-like body flow plus a walking bob
+            {
+                p += s * (A * (tail * tail * 1.0 - 0.1 * t) * wave);
+                p += u * (A * 0.3 * tail * max(0.0, sin(time * 2.0 - t * 6.2831853)));
+            }
             else if (style >= 6)
             {
                 float3 q = p - _SwimCenter.xyz;

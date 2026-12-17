@@ -188,7 +188,7 @@ namespace FishShooter.EditorTools
                 case SwimStyle.Ray:     amp = 0.10f; freq = 3.2f; waves = 0.5f; break;
                 case SwimStyle.Jelly:   amp = 0.07f; freq = 2.6f; waves = 0.5f; break;
                 case SwimStyle.Serpent: amp = 0.07f; freq = 3.0f; waves = 1.3f; break;
-                case SwimStyle.Rigid:    amp = 0f;    freq = 0f;   waves = 0f;   break;
+                case SwimStyle.Rigid:    amp = 0.09f; freq = 3.4f; waves = 0.9f; break;
                 case SwimStyle.Crawl:    amp = 0.15f; freq = 5.0f; waves = 1.5f; break;
                 case SwimStyle.Upright:  amp = 0.14f; freq = 2.2f; waves = 0.5f; break;
                 case SwimStyle.Tentacle: amp = 0.17f; freq = 1.8f; waves = 0.5f; break;
