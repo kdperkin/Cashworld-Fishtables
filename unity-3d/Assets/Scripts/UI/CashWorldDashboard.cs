@@ -181,7 +181,7 @@ namespace FishShooter.UI
             HotSpot(PlaceBottom("Settings", 1552, 786, 100, 94), () => _settings.SetActive(!_settings.activeSelf));
 
             _soundOff = Label(PlaceBottom("SoundOff", 1444, 760, 98, 26), CasinoText.Style.Warning, 20);
-            _soundOff.text = "OFF"; _soundOff.gameObject.SetActive(false);
+            _soundOff.text = "OFF"; _soundOff.gameObject.SetActive(FishShooter.Audio.MusicPlayer.Muted);
 
             // SPACE BLASTER charge bar: 12 cells, filled by shots, bursts on a win
             _cells = new Image[Cells];
@@ -300,9 +300,10 @@ namespace FishShooter.UI
 
         private void OnSound()
         {
-            AudioListener.pause = !AudioListener.pause;
-            _soundOff.gameObject.SetActive(AudioListener.pause);
-            Toast(AudioListener.pause ? "SOUND OFF" : "SOUND ON");
+            // one switch for music and sound effects; the choice is saved
+            bool muted = FishShooter.Audio.MusicPlayer.ToggleMuted();
+            _soundOff.gameObject.SetActive(muted);
+            Toast(muted ? "SOUND OFF" : "SOUND ON");
         }
 
         private void TogglePause()
