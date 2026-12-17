@@ -20,8 +20,14 @@ namespace FishShooter.Gameplay
         public float turnSpeed = 18f;
         public float recoil = 9f;     // design pixels
 
+        // Straight Laser: the Azure Thunder Cannon 3D model replaces the barrel while that weapon is selected.
+        // Loaded from Resources, so it needs no scene setup. Tune the scale and turn here if it looks off.
+        const string LaserModelPath = "Weapons/AzureThunderCannon/Meshy_AI_Azure_Thunder_Cannon_20261216_texture";
+        const float LaserModelScale = 1f;
+        static readonly Vector3 LaserModelTurn = new Vector3(0f, 0f, 0f);
+
         private PlayerCannon _cannon;
-        private Transform _barrel, _body, _muzzle;
+        private Transform _barrel, _body, _muzzle, _laserModel;
         private float _angle, _recoil;
         private Camera _cam;
 
@@ -48,6 +54,12 @@ namespace FishShooter.Gameplay
             _muzzle.SetParent(_barrel, false);
             _muzzle.localPosition = new Vector3(0f, (PivotY - TipY) / 100f, 0f);   // sprites are 100 px per unit
             _cannon.MuzzleOverride = _muzzle;
+            var model = Resources.Load<GameObject>(LaserModelPath);
+            if (model != null)
+            {
+                _laserModel = Instantiate(model, root).transform;
+                _laserModel.gameObject.SetActive(false);
+            }
             _cannon.Fired += () => _recoil = recoil;
         }
 
@@ -91,6 +103,18 @@ namespace FishShooter.Gameplay
             _barrel.rotation = turn;
             _barrel.localScale = Vector3.one * scale;
             _barrel.position = pivotWorld - (turn * Vector3.up) * (_recoil / 100f * scale);
+
+            // Straight Laser: show the 3D cannon in place of the barrel sprite
+            bool laser = _laserModel != null && _cannon.CurrentWeapon == PlayerCannon.Weapon.StraightLaser;
+            _barrel.gameObject.SetActive(!laser);
+            if (laser)
+            {
+                _laserModel.gameObject.SetActive(true);
+                _laserModel.position = _barrel.position;
+                _laserModel.rotation = turn * Quaternion.Euler(LaserModelTurn);
+                _laserModel.localScale = Vector3.one * (scale * LaserModelScale);
+            }
+            else if (_laserModel != null) _laserModel.gameObject.SetActive(false);
         }
 
         private Vector3 ScreenToPlane(Vector2 screen, float z)
