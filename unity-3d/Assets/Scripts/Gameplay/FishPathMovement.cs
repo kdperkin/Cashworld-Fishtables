@@ -30,6 +30,7 @@ namespace FishShooter.Gameplay
         private float _swimFreq = 7f;
         private bool _boss;
         private Vector3 _bobOffset;
+        private float _chaos = 1f;   // per-fish variety: whales and jellies swing and pulse at their own pace
 
         // ---- Attack lunge (level bosses): halfway across, charge at the screen, shake, pull back, carry on ----
         [Header("Attack lunge")]
@@ -56,6 +57,7 @@ namespace FishShooter.Gameplay
             speed = moveSpeed;
             turnSpeed = turnSpd;
             _phase = Random.Range(0f, 100f);
+            _chaos = Random.Range(0.6f, 1.6f);
 
             var creature = GetComponent<FishCreature>();
             var src = creature != null ? GalaxyRaidPaytable.ModelSource(creature.Def) : null;
@@ -89,10 +91,10 @@ namespace FishShooter.Gameplay
             float rhythm;
             switch (_style)
             {
-                case SwimStyle.Jelly:  rhythm = 0.45f + 1.1f * Mathf.Max(0f, Mathf.Sin(t * _swimFreq + _phase)); break; // pushes on each pulse
+                case SwimStyle.Jelly:  rhythm = 0.45f + 1.1f * _chaos * Mathf.Max(0f, Mathf.Sin(t * _swimFreq * _chaos + _phase)); break; // pushes on each pulse, each jelly at its own rate
                 case SwimStyle.Fish:   rhythm = 1f + 0.3f * Mathf.Sin(t * 1.6f + _phase) + 0.15f * Mathf.Sin(t * 3.7f + _phase * 2f); break; // surge and glide
                 case SwimStyle.Ray:    rhythm = 1f + 0.25f * Mathf.Sin(t * _swimFreq + _phase - 0.8f); break; // each flap pushes
-                case SwimStyle.Whale:  rhythm = 1f + 0.12f * Mathf.Sin(t * _swimFreq + _phase - 0.6f); break;
+                case SwimStyle.Whale:  rhythm = 1f + 0.22f * _chaos * Mathf.Sin(t * _swimFreq * _chaos + _phase - 0.6f); break;
                 case SwimStyle.Crawl:  rhythm = 1f + 0.35f * Mathf.Sin(t * _swimFreq * 2f + _phase); break;   // each step pushes
                 default:               rhythm = 1f + 0.08f * Mathf.Sin(t * 0.9f + _phase); break;
             }
@@ -196,11 +198,14 @@ namespace FishShooter.Gameplay
                     rot *= Quaternion.Euler(0f, Mathf.Sin(t * _swimFreq + _phase + 1.2f) * (_boss ? 3f : 6f), 0f);
                     break;
                 case SwimStyle.Whale:
+                    // a lazy, wide swing that changes from whale to whale
+                    rot *= Quaternion.Euler(Mathf.Sin(t * _swimFreq * _chaos + _phase + 1.0f) * 5f * _chaos, Mathf.Sin(t * _swimFreq * 0.7f * _chaos + _phase) * 12f * _chaos, 0f);
+                    break;
                 case SwimStyle.Ray:
                     rot *= Quaternion.Euler(Mathf.Sin(t * _swimFreq + _phase + 1.0f) * 5f, 0f, 0f);
                     break;
                 case SwimStyle.Jelly:
-                    rot *= Quaternion.Euler(0f, 0f, Mathf.Sin(t * 0.9f + _phase) * 10f);
+                    rot *= Quaternion.Euler(Mathf.Sin(t * 1.3f * _chaos + _phase) * 8f * _chaos, 0f, Mathf.Sin(t * 0.9f * _chaos + _phase) * 14f * _chaos);
                     break;
                 case SwimStyle.Serpent:
                     rot *= Quaternion.Euler(Mathf.Sin(t * 1.1f + _phase) * 6f, Mathf.Sin(t * 1.4f + _phase) * 8f, 0f);

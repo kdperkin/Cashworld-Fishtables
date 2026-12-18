@@ -49,6 +49,10 @@ namespace FishShooter.Gameplay
         [Tooltip("Minutes between level bosses. The next one arrives on time whether or not the last one was caught.")]
         [SerializeField] private float levelBossIntervalMinutes = 0.5f;   // a level boss every 30 seconds
 
+        [Header("Astronaut (charges the SPACE BLASTER)")]
+        [Tooltip("Seconds between astronauts. One is kept alive at a time; catching it fills the blaster charge.")]
+        [SerializeField] private float astronautIntervalSeconds = 120f;
+
         [Header("Play Area Bounds")]
         [SerializeField] private float xMin = -22f;
         [SerializeField] private float xMax = 22f;
@@ -100,6 +104,7 @@ namespace FishShooter.Gameplay
             if (_pool.Count == 0) Debug.LogWarning("[Galaxy Raid] FishSpawner roster is empty. Run CashWorld > Rebuild Character Prefabs.");
             StartCoroutine(SpawnLoop());
             StartCoroutine(LevelBossLoop());
+            StartCoroutine(AstronautLoop());
         }
 
         // ---------------- Level bosses ----------------
@@ -128,6 +133,19 @@ namespace FishShooter.Gameplay
             foreach (var f in FishCreature.Active)
                 if (f != null && !f.IsDead && f.Def == d) return f;
             return null;
+        }
+
+        /// <summary>The astronaut: on a timer, not random. Catching it fills the SPACE BLASTER charge.</summary>
+        private IEnumerator AstronautLoop()
+        {
+            yield return new WaitForSeconds(astronautIntervalSeconds);
+            while (true)
+            {
+                var pick = _pool.Find(p => p.def != null && p.def.Id == "Astronaut");
+                if (pick.def != null && FindAlive(pick.def) == null)
+                    Spawn(pick, Path(pick.def), false);
+                yield return new WaitForSeconds(astronautIntervalSeconds);
+            }
         }
 
         private IEnumerator LevelBossLoop()

@@ -395,6 +395,13 @@ namespace FishShooter.UI
         private void OnCaught(FishCreature fish, long amount)
         {
             if (amount <= 0) return;
+            // the astronaut fills the SPACE BLASTER charge in one go
+            if (fish != null && fish.CharacterId == "Astronaut")
+            {
+                _charge = Cells;
+                ShowCharge();
+                if (!_choosing) OpenPicker();
+            }
             StartCoroutine(ChargeBurst());
         }
 
