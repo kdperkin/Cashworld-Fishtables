@@ -26,8 +26,12 @@ namespace FishShooter.Gameplay
         [SerializeField] private Transform turretPivot;
         [SerializeField] private Transform firePoint;
         [SerializeField] private float rotationSpeed = 16f;
-        [Tooltip("How forgiving a tap on a character is (world units around the tap).")]
+        [Tooltip("How forgiving a tap on a character is with a mouse (world units around the tap).")]
         [SerializeField] private float tapRadius = 0.9f;
+        [Tooltip("Tap forgiveness on a phone or tablet. A finger is much bigger than a mouse pointer.")]
+        [SerializeField] private float touchTapRadius = 1.6f;
+        [Tooltip("A tap during the fire cooldown is kept this long and fires as soon as the blaster is ready.")]
+        [SerializeField] private float shotBufferSeconds = 0.18f;
 
         [Header("Weapon")]
         [SerializeField] private Weapon weapon = Weapon.Cannon;
@@ -51,6 +55,9 @@ namespace FishShooter.Gameplay
         private Vector3 _aimPoint;
         private bool _hasAim;
         private FishCreature _lockedTarget;
+        private float _bufferedShotUntil;   // a tap that arrived during cooldown waits here
+        private bool _touchInput;           // the last tap came from a finger, not a mouse
+        private float _noFundsBannerAt;     // stops the "not enough points" banner from spamming
         private readonly List<RaycastResult> _uiHits = new List<RaycastResult>();
 
         public Weapon CurrentWeapon => weapon;
@@ -120,6 +127,13 @@ namespace FishShooter.Gameplay
                 HandlePress();
                 HandleHold();
                 HandleLockOn();
+
+                // a quick tap that landed during cooldown fires as soon as the blaster is ready
+                if (_bufferedShotUntil > Time.time && _fireCooldown <= 0f)
+                {
+                    _bufferedShotUntil = 0f;
+                    TryFire(false);
+                }
             }
             RotateTurret();
             UpdateRecoil();
@@ -132,16 +146,23 @@ namespace FishShooter.Gameplay
             var pointer = Pointer.current;
             if (pointer == null || !pointer.press.wasPressedThisFrame) return;
 
+            _touchInput = pointer is Touchscreen;
             Vector2 screenPos = pointer.position.ReadValue();
             if (IsOverUI(screenPos)) return; // taps on buttons don't shoot
             if (!TryGetAimPoint(screenPos, out Vector3 point, out FishCreature tapped)) return;
 
             _aimPoint = point;
             _hasAim = true;
-            var prevLock = _lockedTarget;
-            _lockedTarget = tapped;
-            if (tapped != null && tapped != prevLock) WinBanner.Show("Target_Lock", 1.2f);
             SnapBarrel(point);
+
+            // Only the TARGET LOCK blaster locks on. Every other blaster just fires at the tap.
+            if (weapon == Weapon.LockOn)
+            {
+                var prevLock = _lockedTarget;
+                _lockedTarget = tapped;
+                if (tapped != null && tapped != prevLock) WinBanner.Show("Target_Lock", 1.2f);
+            }
+            else _lockedTarget = null;
 
             // A won Laser Beam fires on the next tap, for free.
             if (SpecialAttacks.LaserArmed)
@@ -151,7 +172,7 @@ namespace FishShooter.Gameplay
                 return;
             }
 
-            TryFire();
+            TryFire(true);
         }
 
         private void HandleHold()
@@ -159,22 +180,22 @@ namespace FishShooter.Gameplay
             if (weapon != Weapon.StraightLaser) return;
             var pointer = Pointer.current;
             if (pointer == null || !pointer.press.isPressed || pointer.press.wasPressedThisFrame) return;
+            _touchInput = pointer is Touchscreen;
             Vector2 screenPos = pointer.position.ReadValue();
             if (IsOverUI(screenPos)) return;
             if (TryGetAimPoint(screenPos, out Vector3 point, out FishCreature tapped))
             {
                 _aimPoint = point;
                 _hasAim = true;
-                _lockedTarget = tapped;
             }
-            TryFire();
+            TryFire(false);
         }
 
         private void HandleLockOn()
         {
             if (weapon != Weapon.LockOn || _lockedTarget == null) return;
             _aimPoint = _lockedTarget.transform.position;
-            TryFire();
+            TryFire(false);
         }
 
         private bool IsOverUI(Vector2 screenPos)
@@ -195,7 +216,8 @@ namespace FishShooter.Gameplay
             if (_mainCamera == null) return false;
 
             Ray ray = _mainCamera.ScreenPointToRay(screenPos);
-            var hits = Physics.SphereCastAll(ray, tapRadius, 500f);
+            float radius = _touchInput ? touchTapRadius : tapRadius;
+            var hits = Physics.SphereCastAll(ray, radius, 500f);
             float best = float.MaxValue;
             foreach (var h in hits)
             {
@@ -225,11 +247,25 @@ namespace FishShooter.Gameplay
             return rate * BonusModes.FireRateBoost;
         }
 
-        private void TryFire()
+        /// <param name="fromTap">true for a fresh tap: a tap during cooldown is kept briefly, not dropped.</param>
+        private void TryFire(bool fromTap)
         {
-            if (_fireCooldown > 0f) return;
+            if (_fireCooldown > 0f)
+            {
+                if (fromTap) _bufferedShotUntil = Time.time + shotBufferSeconds;
+                return;
+            }
             bool free = BonusModes.FreePlay && !GameManager.ServerMode;   // no free shots while the server is paying
-            if (GameManager.Instance != null && !GameManager.Instance.TrySpendBet()) return;
+            if (GameManager.Instance != null && !GameManager.Instance.TrySpendBet())
+            {
+                // Say why nothing fired, so a tap never looks broken. The lockout has its own banner.
+                if (!PayoutLimits.PlayerLockedOut && Time.time >= _noFundsBannerAt)
+                {
+                    _noFundsBannerAt = Time.time + 2f;
+                    RaidBanner.Show("NOT ENOUGH POINTS. LOWER YOUR BET OR ADD POINTS.", new Color(1f, 0.6f, 0.2f), 2f);
+                }
+                return;
+            }
             FireShot();
 
             if (!free && !GameManager.ServerMode)   // rockets and bonus games pay locally, so they are off in server play
@@ -311,7 +347,7 @@ namespace FishShooter.Gameplay
         {
             _aimPoint = point; _hasAim = true; _lockedTarget = target;
             SnapBarrel(point);
-            TryFire();
+            TryFire(false);
         }
 
         public static string WeaponLabel(Weapon w) => w == Weapon.Cannon ? "CANNON" : w == Weapon.FireBlaster ? "FIRE BLASTER" : w == Weapon.LockOn ? "TARGET LOCK" : "STRAIGHT LASER";
