@@ -5,7 +5,7 @@ using UnityEngine.Networking;
 namespace FishShooter.Gameplay
 {
     /// <summary>
-    /// Reads the live pacing switch from Supabase (table game_settings, key 'pace') when the game starts.
+    /// Reads the live pacing switch from the Railway backend (/api/pace) when the game starts.
     /// If the server can't be reached, or the answer can't be read, pacing stays ON.
     /// Set by the admin dashboard. Test runs use PayoutLimits.TestIgnorePacing instead.
     /// </summary>
