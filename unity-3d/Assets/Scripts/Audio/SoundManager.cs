@@ -22,7 +22,8 @@ namespace FishShooter.Audio
         private static readonly string[] WeaponNames = { "Plasma_Blaster", "Frost_Laser", "Quantum_Railgun" };
         private static readonly string[] BossNames = { "Cash_Leviathan", "Galactic_Mosasaur", "Iron_Kraken_X", "Orbit_Dolphin", "Royal_Sea_Lion", "Tidal_Warshark" };
 
-        public const string AmbienceClip = "Space/Deep_Space_Ambience";
+        // No separate ambience file: the slot-pack background is the only music.
+        public const string AmbienceClip = "";
 
         private void Awake()
         {
@@ -130,11 +131,10 @@ namespace FishShooter.Audio
         // ---------- Public API ----------
 
         // Weapon fire. Cannon uses Plasma Blaster, machine gun uses Frost Laser, lock-on uses Quantum Railgun.
+        // Every shot is a lever pull.
         public void PlayShoot(int weaponIndex, float pitch = 1.0f)
         {
-            var clip = Imported("Weapons/" + WeaponNames[Mathf.Clamp(weaponIndex, 0, WeaponNames.Length - 1)] + "_Fire");
-            if (clip != null) PlayClip(clip, pitch);
-            else PlaySFX(_shootClip, pitch);
+            if (!PlaySlot("01_Lever_Pull", pitch)) PlaySFX(_shootClip, pitch);
         }
 
         // Kept for existing callers.
@@ -143,15 +143,17 @@ namespace FishShooter.Audio
             PlayShoot(0, pitch);
         }
 
+        // Unlocking a special weapon: the lever releases.
         public void PlayWeaponReload(int weaponIndex)
         {
-            PlayClip(Imported("Weapons/" + WeaponNames[Mathf.Clamp(weaponIndex, 0, WeaponNames.Length - 1)] + "_Reload"), 1f);
+            PlaySlot("02_Lever_Release", 1f);
         }
 
         // Boss entrance. Each boss species keeps its own voice.
+        // Boss entrance: the reels spin up like a drum roll.
         public void PlayBossEntrance(string speciesName)
         {
-            PlayClip(Imported("Bosses/" + BossFileName(speciesName) + "_Entrance"), 1f);
+            PlaySlot("03_Slot_Reels", 1f);
         }
 
         public void PlayBossAttack(string speciesName)
@@ -166,7 +168,16 @@ namespace FishShooter.Audio
 
         public void PlayHit()
         {
-            PlaySFX(_hitClip, Random.Range(0.9f, 1.15f));
+            if (!PlaySlot("10_Metal_Clank", Random.Range(0.9f, 1.15f))) PlaySFX(_hitClip, Random.Range(0.9f, 1.15f));
+        }
+
+        // Plays one slot-pack clip by name (files in Assets/Resources/Audio/SlotPack). Returns false if it is missing.
+        public bool PlaySlot(string name, float pitch = 1f)
+        {
+            var clip = Imported("SlotPack/" + name);
+            if (clip == null) return false;
+            PlayClip(clip, pitch);
+            return true;
         }
 
         // Plays any imported clip by its path under Assets/Resources/Audio (e.g. "Space/Warp_Jump").
@@ -185,61 +196,65 @@ namespace FishShooter.Audio
         {
             switch (tier)
             {
-                case 0: PlayClip(Imported("Treasure/Gold_Coin_Pickup"), Random.Range(0.98f, 1.02f)); break;
-                case 1: PlayClip(Imported("Treasure/Coin_Pile_Impact"), 1f); break;
+                case 0: PlaySlot("06_Coin_Drop", Random.Range(0.98f, 1.02f)); break;
+                case 1: PlaySlot("07_Coins_Into_Metal_Tray", 1f); break;
                 case 2:
-                    PlayClip(Imported("Treasure/Gold_Burst"), 1f);
-                    PlayClip(Imported("Treasure/Treasure_Reveal"), 1f);
+                    PlaySlot("07_Coins_Into_Metal_Tray", 1f);
+                    PlaySlot("04_Mechanical_Ratchet", 1.1f);
                     break;
                 case 3:
-                    PlayClip(Imported("Treasure/Treasure_Chest_Open"), 1f);
-                    PlayClip(Imported("Treasure/Rare_Gem_Discovery"), 1f);
-                    PlayAnnouncer();
+                    PlaySlot("08_Coin_Shower", 0.9f);
+                    PlaySlot("09_Jackpot_Chime", 1f);
                     break;
                 case 4:
                 case 5:
-                    PlayClip(Imported("Treasure/Coin_Shower"), 1f);
-                    PlayClip(Imported("Treasure/Treasure_Unlock"), 1f);
-                    PlayAnnouncer();
+                    PlaySlot("09_Jackpot_Chime", 1f);
+                    PlaySlot("08_Coin_Shower", 1f);
                     break;
                 default:
-                    if (isBoss) PlayClip(Imported("Treasure/Treasure_Reveal"), 1f);
+                    if (isBoss) PlaySlot("09_Jackpot_Chime", 1f);
                     break;
             }
         }
 
         // Female announcer voice line (Assets/Resources/Audio/Announcer/CashWorld_Female_Announcer).
+        // Voice lines are off: the slot-pack recordings are the only sound.
         public void PlayAnnouncer(string clipName = "CashWorld_Female_Announcer")
         {
-            PlayClip(Imported("Announcer/" + clipName), 1f);
         }
 
         public void PlayCatch(bool isBoss = false)
         {
             if (isBoss)
             {
-                var clip = Imported("Treasure/Treasure_Reveal");
-                if (clip != null) PlayClip(clip, 1f);
-                else PlaySFX(_jackpotClip, 1.0f);
+                if (!PlaySlot("09_Jackpot_Chime", 1f)) PlaySFX(_jackpotClip, 1.0f);
             }
-            else PlaySFX(_catchClip, Random.Range(0.95f, 1.05f));
+            else if (!PlaySlot("07_Coins_Into_Metal_Tray", Random.Range(0.95f, 1.05f))) PlaySFX(_catchClip, Random.Range(0.95f, 1.05f));
         }
 
         public void PlayCoin()
         {
-            var clip = Imported("Treasure/Gold_Coin_Pickup");
-            if (clip != null) PlayClip(clip, Random.Range(0.98f, 1.02f));
-            else PlaySFX(_coinClip, Random.Range(0.98f, 1.02f));
+            if (!PlaySlot("06_Coin_Drop", Random.Range(0.98f, 1.02f))) PlaySFX(_coinClip, Random.Range(0.98f, 1.02f));
         }
 
         public void PlayJackpot()
         {
-            PlayClip(Imported("Treasure/Coin_Shower"), 1f);
+            PlaySlot("09_Jackpot_Chime", 1f);
+            PlaySlot("08_Coin_Shower", 1f);
         }
 
+        // Bet change: arcade button press with a ratchet tick.
         public void PlayBetChange()
         {
-            PlaySFX(_betChangeClip, 1.2f);
+            bool button = PlaySlot("05_Arcade_Button", 1f);
+            PlaySlot("04_Mechanical_Ratchet", 1.2f);
+            if (!button) PlaySFX(_betChangeClip, 1.2f);
+        }
+
+        // One blaster cell filled: a ratchet tick that climbs in pitch with each cell.
+        public void PlayChargeTick(int cell)
+        {
+            PlaySlot("04_Mechanical_Ratchet", 0.85f + 0.05f * Mathf.Clamp(cell, 0, 12));
         }
 
         public void PlayWarp()

@@ -327,6 +327,7 @@ namespace FishShooter.UI
             _picker.SetActive(false);
             GameManager.InputBlocked = false;
             _charge = 0;
+            SoundManager.Instance?.PlayWeaponReload(0);   // the lever releases
             ShowCharge();
             Toast("UNLOCKED: " + PlayerCannon.WeaponLabel(w));
         }
@@ -395,6 +396,7 @@ namespace FishShooter.UI
             _tapsToCell = (_tapsToCell + 1) % TapsPerCell;
             if (_tapsToCell != 0) return;
             _charge = Mathf.Min(Cells, _charge + 1);
+            SoundManager.Instance?.PlayChargeTick(_charge);   // each cell ticks, rising in pitch
             ShowCharge();
             if (_charge >= Cells && !_choosing) OpenPicker();   // full: choose a special blaster
         }
