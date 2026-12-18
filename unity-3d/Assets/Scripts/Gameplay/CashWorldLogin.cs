@@ -4,7 +4,7 @@ namespace FishShooter.Gameplay
 {
     /// <summary>
     /// Simple sign-in screen shown at start. Signed in: the server holds the balance and decides every shot.
-    /// "Play offline (test)" keeps the local test balance, as before.
+    /// Players must sign in: there is no offline test balance. (The editor demo autopilot uses PlayOffline.)
     /// </summary>
     public class CashWorldLogin : MonoBehaviour
     {
@@ -25,8 +25,8 @@ namespace FishShooter.Gameplay
         /// <summary>Opens the sign-in box (from SETTINGS).</summary>
         public void OpenSignIn() { _visible = true; _message = ""; }
 
-        /// <summary>Same as pressing "Play offline (test balance)". Used by the demo autopilot.</summary>
-        public void PlayOffline() { _visible = false; _message = ""; }
+        /// <summary>Editor demo autopilot only: closes the sign-in box and gives a practice balance.</summary>
+        public void PlayOffline() { _visible = false; _message = ""; GameManager.Instance?.UseDemoBalance(); }
 
         private void Styles()
         {
@@ -48,7 +48,7 @@ namespace FishShooter.Gameplay
             {
                 if (!ShowCorner) return;
                 // Small corner status with a sign-out / sign-in button
-                string status = CashWorldServer.Online ? "Signed in (server)" : "Offline test";
+                string status = CashWorldServer.Online ? "Signed in (server)" : "Not signed in";
                 GUILayout.BeginArea(new Rect(Screen.width - 230 * s, 8 * s, 220 * s, 70 * s));
                 GUILayout.Label(status, _small);
                 if (GUILayout.Button(CashWorldServer.Online ? "Sign out" : "Sign in", _small))
@@ -60,7 +60,7 @@ namespace FishShooter.Gameplay
                 return;
             }
 
-            float w = 420 * s, h = 330 * s;
+            float w = 420 * s, h = 290 * s;
             var r = new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h);
             GUI.Box(r, "CASHWORLD SIGN IN", _box);
             GUILayout.BeginArea(new Rect(r.x + 24 * s, r.y + 50 * s, w - 48 * s, h - 60 * s));
@@ -72,11 +72,6 @@ namespace FishShooter.Gameplay
             GUILayout.Space(10 * s);
             GUI.enabled = !_busy;
             if (GUILayout.Button(_busy ? "Signing in..." : "Sign in", _button)) SignIn();
-            if (GUILayout.Button("Play offline (test balance)", _button))
-            {
-                _visible = false;
-                GameManager.Instance?.UseLocalBalance();
-            }
             GUI.enabled = true;
             if (!string.IsNullOrEmpty(_message)) GUILayout.Label(_message, _small);
             GUILayout.EndArea();

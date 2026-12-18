@@ -16,8 +16,9 @@ namespace FishShooter.Gameplay
         /// <summary>True while a full-screen feature (like the roulette) needs the player's tap.</summary>
         public static bool InputBlocked { get; set; }
 
-        [Header("Balance in cents (local test balance $50.00)")]
-        [SerializeField] private long coins = 5000;
+        // No test money: the balance is $0 until the player signs in and the server balance loads.
+        [Header("Balance in cents ($0 until the player signs in)")]
+        [SerializeField] private long coins = 0;
         [SerializeField] private int currentBetIndex = 4;   // $2.00 on the ladder
 
         [Header("Operator settings (cents)")]
@@ -188,10 +189,19 @@ namespace FishShooter.Gameplay
         /// <summary>Back to the local test balance and bet ladder (offline play or after sign-out).</summary>
         public void UseLocalBalance()
         {
+            coins = 0;   // signed out: no test balance
             _unshownWinCents = 0; _shotsInFlight = 0; _queuedCents = 0;
             ApplySettings();
             OnCoinsChanged?.Invoke(coins);
             OnBetChanged?.Invoke(CurrentBet);
+        }
+
+        /// <summary>Editor demo autopilot only (CashWorld > Demo menu): a $50.00 practice balance. Players never see this.</summary>
+        public void UseDemoBalance()
+        {
+            UseLocalBalance();
+            coins = 5000;
+            OnCoinsChanged?.Invoke(coins);
         }
 
         /// <summary>The server answered a shot. Failed shots give the bet back on screen (the server took nothing).</summary>
