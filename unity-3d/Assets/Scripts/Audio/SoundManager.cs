@@ -203,12 +203,12 @@ namespace FishShooter.Audio
                     PlaySlot("04_Mechanical_Ratchet", 1.1f);
                     break;
                 case 3:
+                    PlaySlot("11_Arcade_Win_Jingle", 1f);
                     PlaySlot("08_Coin_Shower", 0.9f);
-                    PlaySlot("09_Jackpot_Chime", 1f);
                     break;
                 case 4:
                 case 5:
-                    PlaySlot("09_Jackpot_Chime", 1f);
+                    PlaySlot("Big_Win", 1f);
                     PlaySlot("08_Coin_Shower", 1f);
                     break;
                 default:
