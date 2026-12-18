@@ -387,6 +387,8 @@ namespace FishShooter.UI
 
         private void OnFired()
         {
+            // only player taps charge the blaster; laser hold, lock-on and auto-fire do not
+            if (_cannon != null && !_cannon.LastShotWasTap) return;
             _charge = Mathf.Min(Cells, _charge + 1);
             ShowCharge();
             if (_charge >= Cells && !_choosing) OpenPicker();   // full: choose a special blaster

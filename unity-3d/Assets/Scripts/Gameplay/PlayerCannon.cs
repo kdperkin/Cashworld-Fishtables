@@ -73,6 +73,8 @@ namespace FishShooter.Gameplay
         }
         /// <summary>Raised every time a shot leaves the cannon.</summary>
         public event System.Action Fired;
+        /// <summary>True when the latest shot came from a player tap (auto-fire does not count toward the SPACE BLASTER).</summary>
+        public bool LastShotWasTap { get; private set; }
         /// <summary>GUN POWER on the dashboard (1-5): a bigger, brighter laser. It does not change the bet.</summary>
         public static int GunPower = 1;
 
@@ -132,7 +134,7 @@ namespace FishShooter.Gameplay
                 if (_bufferedShotUntil > Time.time && _fireCooldown <= 0f)
                 {
                     _bufferedShotUntil = 0f;
-                    TryFire(false);
+                    TryFire(true);
                 }
             }
             RotateTurret();
@@ -266,6 +268,7 @@ namespace FishShooter.Gameplay
                 }
                 return;
             }
+            LastShotWasTap = fromTap;
             FireShot();
 
             if (!free && !GameManager.ServerMode)   // rockets and bonus games pay locally, so they are off in server play
