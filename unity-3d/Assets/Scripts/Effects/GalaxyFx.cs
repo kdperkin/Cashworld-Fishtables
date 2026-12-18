@@ -10,8 +10,6 @@ namespace FishShooter.Gameplay
     public static class GalaxyFx
     {
         private static Mesh _sphere;
-        private static Shader _lit;
-        private static Shader _line;
         private static Material _coin;
 
         public static Mesh SphereMesh
@@ -30,8 +28,8 @@ namespace FishShooter.Gameplay
 
         public static Material GlowMaterial(Color color, float emission, float alpha = 1f)
         {
-            if (_lit == null) _lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            var m = new Material(_lit);
+            // Copy a template material from Resources: a web build drops shaders that are only looked up by name.
+            var m = RuntimeMaterials.New(alpha < 0.999f ? "GlowLitTransparent" : "GlowLit", "Universal Render Pipeline/Lit");
             if (alpha < 0.999f)
             {
                 m.SetFloat("_Surface", 1f);
@@ -52,8 +50,7 @@ namespace FishShooter.Gameplay
 
         public static Material LineMaterial(Color color)
         {
-            if (_line == null) _line = Shader.Find("Sprites/Default");
-            var m = new Material(_line);
+            var m = RuntimeMaterials.New("Line", "Sprites/Default");
             m.color = color;
             return m;
         }

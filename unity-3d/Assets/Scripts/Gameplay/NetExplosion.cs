@@ -34,8 +34,7 @@ namespace FishShooter.Gameplay
             filter.sharedMesh = spherePrimitive.GetComponent<MeshFilter>().sharedMesh;
             Destroy(spherePrimitive);
 
-            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            _netMaterial = new Material(urpLit);
+            _netMaterial = RuntimeMaterials.New("GlowLitTransparent", "Universal Render Pipeline/Lit");
             _netMaterial.SetFloat("_Surface", 1.0f); // Transparent
             _netMaterial.SetColor("_BaseColor", new Color(0.2f, 0.9f, 1.0f, 0.3f));
             _netMaterial.SetColor("_EmissionColor", new Color(0.1f, 0.8f, 1.0f) * 3.0f);

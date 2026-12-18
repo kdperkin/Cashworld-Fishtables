@@ -66,6 +66,7 @@ namespace FishShooter.Gameplay
             }
             Instance = this;
             InputBlocked = false;
+            coins = 0;   // always start at $0: the real balance loads after sign-in (an old $50 test value is still saved in the scene)
             ApplySettings();
         }
 

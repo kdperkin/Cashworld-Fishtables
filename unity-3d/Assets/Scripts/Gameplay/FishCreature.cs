@@ -133,7 +133,12 @@ namespace FishShooter.Gameplay
             // ...and never mirrored: a character flipped to face its swim direction has a negative scale, so cancel it per axis
             Vector3 ls = transform.lossyScale;
             float sx = Mathf.Max(0.0001f, Mathf.Abs(ls.x)), sy = Mathf.Max(0.0001f, Mathf.Abs(ls.y)), sz = Mathf.Max(0.0001f, Mathf.Abs(ls.z));
-            _tag.transform.localScale = new Vector3(TagWorldScale / sx * Mathf.Sign(ls.x), TagWorldScale / sy * Mathf.Sign(ls.y), TagWorldScale / sz * Mathf.Sign(ls.z));
+            _tag.transform.localScale = new Vector3(TagWorldScale / sx, TagWorldScale / sy, TagWorldScale / sz);
+            // if the final on-screen transform is mirrored (negative determinant), flip it back
+            if (_tag.transform.localToWorldMatrix.determinant < 0f)
+            {
+                var s = _tag.transform.localScale; s.x = -s.x; _tag.transform.localScale = s;
+            }
         }
 
         public void SetVariant(FishVariant variant)

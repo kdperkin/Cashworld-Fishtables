@@ -54,7 +54,7 @@
     productName: "{{{ PRODUCT_NAME }}}",
     productVersion: "{{{ PRODUCT_VERSION }}}"
   };
-  createUnityInstance(canvas, config, function () {}).then(function () {
+  createUnityInstance(canvas, config, function (p) { loadingBar.firstElementChild.textContent = "Loading CashWorld... " + Math.round(p * 100) + "%"; }).then(function () {
     loadingBar.classList.add("hidden");
   }).catch(function (message) {
     loadingBar.firstElementChild.textContent = "CashWorld could not start: " + message;

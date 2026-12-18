@@ -27,7 +27,8 @@ namespace FishShooter.Gameplay
         {
             if (Mats.TryGetValue(k, out var m) && m != null) return m;
             var tex = Resources.Load<Texture2D>("FX/" + Files[(int)k]);
-            m = new Material(Shader.Find("CashWorld/FxSprite")) { name = "FX " + k, mainTexture = tex };
+            m = RuntimeMaterials.New("FxSprite", "CashWorld/FxSprite");
+            m.name = "FX " + k; m.mainTexture = tex;
             Mats[k] = m;
             return m;
         }
