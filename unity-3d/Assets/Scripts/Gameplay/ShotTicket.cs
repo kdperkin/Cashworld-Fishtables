@@ -6,6 +6,7 @@ namespace FishShooter.Gameplay
     /// One paid shot sent to the server. The projectile and its net carry the ticket,
     /// and the net waits until the server's answer arrives before it shows a catch.
     /// </summary>
+    [System.Serializable]
     public class ShotTicket
     {
         public readonly string ShotId = System.Guid.NewGuid().ToString("N");

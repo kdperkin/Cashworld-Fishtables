@@ -136,7 +136,7 @@ namespace FishShooter.UI
             t.alignment = TextAlignmentOptions.Center;
             t.fontSize = size;
             t.enableAutoSizing = true; t.fontSizeMax = size; t.fontSizeMin = size * 0.5f;
-            t.enableWordWrapping = false;
+            t.textWrappingMode = TextWrappingModes.NoWrap;
             t.raycastTarget = false;
             CasinoText.Dress(t, style);
             return t;
@@ -272,7 +272,7 @@ namespace FishShooter.UI
             var prt = _settings.transform;
             var help = Label(Place("Help", 34, 62, 692, 620, prt), CasinoText.Style.Info, 22);
             help.alignment = TextAlignmentOptions.TopLeft;
-            help.enableWordWrapping = true;
+            help.textWrappingMode = TextWrappingModes.Normal;
             help.text =
                 "<color=#FFD35A><b>CONTROLS</b></color>\n" +
                 "Tap a fish to aim and fire. Tapping a fish also locks on to it.\n" +

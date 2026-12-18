@@ -99,7 +99,7 @@ namespace FishShooter.Gameplay
             _tag = go.AddComponent<TextMeshPro>();
             _tag.alignment = TextAlignmentOptions.Center;
             _tag.fontSize = 7.5f;   // a little bigger so values read during busy moments
-            _tag.enableWordWrapping = false;
+            _tag.textWrappingMode = TextWrappingModes.NoWrap;
             CasinoText.Apply(_tag, Def.IsSpecial ? "BONUS" : ValueText(Def), CasinoText.Style.Tag, Def.Glow);
 
             // Place the label just above the top of the model (in local units)

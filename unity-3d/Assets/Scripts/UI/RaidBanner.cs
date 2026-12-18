@@ -120,7 +120,7 @@ namespace FishShooter.Gameplay
             t.enableAutoSizing = true;            // long lines shrink to fit the banner instead of spilling off screen
             t.fontSizeMax = size;
             t.fontSizeMin = size * 0.18f;          // long messages shrink to fit the screen
-            t.enableWordWrapping = false;
+            t.textWrappingMode = TextWrappingModes.NoWrap;
             return t;
         }
 

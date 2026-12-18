@@ -12,6 +12,7 @@ namespace FishShooter.Gameplay
     public enum SwimStyle { Fish = 0, Whale = 1, Ray = 2, Jelly = 3, Serpent = 4, Rigid = 5, Crawl = 6, Upright = 7, Tentacle = 8 }
 
     /// <summary>One character in CashWorld: Galaxy Raid.</summary>
+    [System.Serializable]
     public class CharacterDef
     {
         public string Id;

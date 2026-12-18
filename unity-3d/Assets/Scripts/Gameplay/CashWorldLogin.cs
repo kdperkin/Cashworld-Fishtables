@@ -13,7 +13,6 @@ namespace FishShooter.Gameplay
         private string _message = "";
         private bool _busy;
         private bool _visible = true;
-        private bool _offline;
         private GUIStyle _box, _label, _field, _button, _small;
 
         private void Update()
@@ -27,7 +26,7 @@ namespace FishShooter.Gameplay
         public void OpenSignIn() { _visible = true; _message = ""; }
 
         /// <summary>Same as pressing "Play offline (test balance)". Used by the demo autopilot.</summary>
-        public void PlayOffline() { _offline = true; _visible = false; _message = ""; }
+        public void PlayOffline() { _visible = false; _message = ""; }
 
         private void Styles()
         {
@@ -75,7 +74,7 @@ namespace FishShooter.Gameplay
             if (GUILayout.Button(_busy ? "Signing in..." : "Sign in", _button)) SignIn();
             if (GUILayout.Button("Play offline (test balance)", _button))
             {
-                _offline = true; _visible = false;
+                _visible = false;
                 GameManager.Instance?.UseLocalBalance();
             }
             GUI.enabled = true;
@@ -87,7 +86,7 @@ namespace FishShooter.Gameplay
 
         private void SignIn()
         {
-            var server = CashWorldServer.Instance ?? FindFirstObjectByType<CashWorldServer>();
+            var server = CashWorldServer.Instance ?? FindAnyObjectByType<CashWorldServer>();
             if (server == null) { _message = "Server client missing."; return; }
             if (_user.Trim().Length == 0 || _pass.Length == 0) { _message = "Enter your username and password."; return; }
             _busy = true; _message = "";

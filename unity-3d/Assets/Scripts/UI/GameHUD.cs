@@ -51,14 +51,14 @@ namespace FishShooter.UI
                 hintText.enableAutoSizing = true;
                 hintText.fontSizeMax = Mathf.Max(hintText.fontSize, 26f);
                 hintText.fontSizeMin = 14f;
-                hintText.enableWordWrapping = false;
+                hintText.textWrappingMode = TextWrappingModes.NoWrap;
                 CasinoText.Apply(hintText, "TAP TO SHOOT   |   CANNON  •  MACHINE GUN  •  LOCK-ON", CasinoText.Style.Info);
             }
             CasinoText.Dress(coinsText, CasinoText.Style.Balance);
             CasinoText.Dress(betText, CasinoText.Style.Bet);
             CasinoText.Dress(comboText, CasinoText.Style.Combo);
             // every button label on the HUD canvases (bet -/+, max bet, weapon, side blasters)
-            foreach (var canvas in Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+            foreach (var canvas in Object.FindObjectsByType<Canvas>())
                 foreach (var b in canvas.GetComponentsInChildren<Button>(true))
                     foreach (var label in b.GetComponentsInChildren<TMP_Text>(true))
                         CasinoText.Dress(label, CasinoText.Style.Button);
