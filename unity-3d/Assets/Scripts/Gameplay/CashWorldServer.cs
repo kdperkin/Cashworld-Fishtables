@@ -35,8 +35,13 @@ namespace FishShooter.Gameplay
 
         [Serializable] private class MeResponse { public double balance; }
 
+        // Editor sessions can keep static values between Play runs; start every run with no instance.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearStaticInstance() { Instance = null; }
+
         private void Start()
         {
+            if (Instance == null) Instance = this;   // covers a scene copy whose Awake did not claim it
             StartCoroutine(BalancePoll());
         }
 

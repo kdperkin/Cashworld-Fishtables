@@ -87,10 +87,11 @@ namespace FishShooter.Gameplay
 
         private void SignIn()
         {
-            if (CashWorldServer.Instance == null) { _message = "Server client missing."; return; }
+            var server = CashWorldServer.Instance ?? FindFirstObjectByType<CashWorldServer>();
+            if (server == null) { _message = "Server client missing."; return; }
             if (_user.Trim().Length == 0 || _pass.Length == 0) { _message = "Enter your username and password."; return; }
             _busy = true; _message = "";
-            CashWorldServer.Instance.Login(_user.Trim(), _pass, (ok, info) =>
+            server.Login(_user.Trim(), _pass, (ok, info) =>
             {
                 _busy = false;
                 if (!ok) { _message = info; return; }
