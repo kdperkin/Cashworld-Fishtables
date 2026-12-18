@@ -298,8 +298,9 @@ namespace FishShooter.Gameplay
             var mover = go.GetComponent<FishPathMovement>();
             if (mover == null) mover = go.AddComponent<FishPathMovement>();
             // level bosses cross more slowly, like the bosses in the reference video
-            float bossSlow = d.IsLevelBoss ? 0.75f : 1f;
-            mover.InitializePath(path, d.Speed * Random.Range(0.9f, 1.1f) * bossSlow);
+            // every fish swims at its own pace; bosses are always the slowest on screen
+            float bossSlow = d.IsBoss ? 0.45f : 1f;
+            mover.InitializePath(path, d.Speed * Random.Range(0.6f, 1.4f) * bossSlow);
 
             if (announce && d.IsBoss)
             {
