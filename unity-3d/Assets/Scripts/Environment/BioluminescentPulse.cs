@@ -23,6 +23,7 @@ namespace FishShooter.Environment
         private void Update()
         {
             if (_renderers == null || _renderers.Length == 0) return;
+            if (_propBlock == null) _propBlock = new MaterialPropertyBlock();   // guards the stop/shutdown frame
 
             float pulse = Mathf.Lerp(minIntensity, maxIntensity, (Mathf.Sin(Time.time * pulseSpeed) + 1f) * 0.5f);
             Color finalColor = emissionColor * Mathf.LinearToGammaSpace(pulse);
