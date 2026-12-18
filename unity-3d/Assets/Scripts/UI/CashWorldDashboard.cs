@@ -17,6 +17,9 @@ namespace FishShooter.UI
         public const float RefW = 1672f, RefH = 941f, ConsoleTop = 690f;
         public const float HudScale = 0.8f;   // whole dashboard and cannon shown at 80% so they take less screen
 
+        /// <summary>The one scale the dashboard and the cannon both use, for any screen shape (phone, tablet, desktop).</summary>
+        public static float FitScale => Mathf.Min(Screen.width / RefW, Screen.height / RefH) * HudScale;
+
         public static CashWorldDashboard Instance { get; private set; }
         public RectTransform Root { get; private set; }
 
@@ -45,7 +48,9 @@ namespace FishShooter.UI
             var scaler = gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(RefW, RefH);
-            scaler.matchWidthOrHeight = 0f;                        // full width, like the design
+            // Shrink, not width-only: the whole dashboard always fits on the screen, so a phone turned sideways
+            // (short and wide) doesn't cut off the bottom bar, and a tablet doesn't leave it floating.
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Shrink;
             gameObject.AddComponent<GraphicRaycaster>();
             // everything is laid out in a centred box, scaled from the bottom middle, so it shrinks evenly
             var box = new GameObject("HUDBox", typeof(RectTransform));

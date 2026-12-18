@@ -76,8 +76,8 @@ namespace FishShooter.Gameplay
         private void LateUpdate()
         {
             if (_cam == null) { _cam = Camera.main; if (_cam == null) return; }
-            // where the pivot sits on screen: the dashboard is laid out in 1672 x 941 design pixels, scaled to the width
-            float s = Screen.width / CashWorldDashboard.RefW * CashWorldDashboard.HudScale;
+            // where the pivot sits on screen: the dashboard is laid out in 1672 x 941 design pixels, fitted to the screen
+            float s = CashWorldDashboard.FitScale;
             Vector2 pivotScreen = new Vector2(Screen.width * 0.5f + (PivotX - CashWorldDashboard.RefW * 0.5f) * s, (CashWorldDashboard.RefH - PivotY) * s);
             Vector3 pivotWorld = ScreenToPlane(pivotScreen, depth);
             float dist = Vector3.Distance(_cam.transform.position, pivotWorld);
