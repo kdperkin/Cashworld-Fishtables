@@ -232,7 +232,7 @@ namespace FishShooter.Gameplay
                 string label = IsBoss ? $"{SpeciesName}\n+{GalaxyRaidRules.Money(win)}" : $"+{GalaxyRaidRules.Money(win)}";
                 FloatingText.Spawn(pos, label, Color.Lerp(RewardColor, new Color(1f, 0.85f, 0.2f), 0.6f), IsBoss ? 12f : 8f);
                 // coins and bills burst out; the bigger the win, the bigger the show
-                CasinoFx.Win(transform.position, win / (float)Mathf.Max(1, bet), IsBoss);
+                CasinoFx.Win(transform.position, win / (float)Mathf.Max(1, bet), IsBoss, VisualSize());
                 if (IsBoss) RaidBanner.ShowWin(SpeciesName.ToUpper(), win, new Color(1f, 0.82f, 0.2f));
             }
             else CasinoFx.HitSpark(transform.position);
@@ -243,6 +243,9 @@ namespace FishShooter.Gameplay
                 SpecialAttacks.Trigger(this, bet);
 
             if (IsBoss) SoundManager.Instance?.PlayBossDefeat(SpeciesName);
+            // the character is pulled into a portal
+            CasinoFx.Portal(VisualCenter(), VisualSize(), IsBoss);
+            SoundManager.Instance?.PlayWarp();
             OnDied?.Invoke(this);
             var mover = GetComponent<FishPathMovement>();
             if (mover != null) mover.enabled = false;
@@ -271,16 +274,49 @@ namespace FishShooter.Gameplay
             }
         }
 
+        /// <summary>Call after resizing at spawn, so hit and death animations start from the new size.</summary>
+        public void RebaseScale() { _baseScale = transform.localScale; }
+
+        /// <summary>Largest on-screen dimension of the character's body, in world units.</summary>
+        public float VisualSize()
+        {
+            if (_renderers == null || _renderers.Length == 0) return 2f;
+            bool any = false; Bounds b = default;
+            foreach (var r in _renderers)
+            {
+                if (r == null || r is ParticleSystemRenderer) continue;
+                if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+            }
+            return any ? Mathf.Max(b.size.x, b.size.y) : 2f;
+        }
+
+        private Vector3 VisualCenter()
+        {
+            if (_renderers == null) return transform.position;
+            bool any = false; Bounds b = default;
+            foreach (var r in _renderers)
+            {
+                if (r == null || r is ParticleSystemRenderer) continue;
+                if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+            }
+            return any ? b.center : transform.position;
+        }
+
         private IEnumerator DeathAnimationRoutine()
         {
-            float duration = IsBoss ? 1.0f : 0.6f;
+            // swirl into the portal: spin around the view axis while shrinking to nothing
+            float duration = IsBoss ? 1.3f : 0.8f;
             float elapsed = 0f;
+            Vector3 center = VisualCenter();
+            Vector3 start = transform.position;
             while (elapsed < duration)
             {
                 elapsed += Time.deltaTime;
                 float t = elapsed / duration;
                 transform.localScale = Vector3.Lerp(_baseScale, Vector3.zero, t * t);
-                transform.Rotate(Vector3.up, 720f * Time.deltaTime, Space.World);
+                transform.position = Vector3.Lerp(start, center, t);
+                transform.Rotate(Vector3.forward, 900f * t * Time.deltaTime, Space.World);
+                transform.Rotate(Vector3.up, 360f * Time.deltaTime, Space.World);
                 SetEmissionColor(Color.Lerp(RewardColor * 4f, Color.white * 6f, t));
                 yield return null;
             }

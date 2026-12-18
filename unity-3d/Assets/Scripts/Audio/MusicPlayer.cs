@@ -13,8 +13,6 @@ namespace FishShooter.Audio
         private const string MuteKey = "cw_music_muted";
         private const string IndexKey = "cw_music_index";
         public const float Volume = 0.45f;
-        // The one background track, looping through the whole game (slot-pack CashWorld_Slot_Machine_Background).
-        private const string GameTrackPath = "Audio/SlotPack/CashWorld_Slot_Machine_Background";
 
         private static MusicPlayer _instance;
         private AudioSource _src;
@@ -56,25 +54,17 @@ namespace FishShooter.Audio
             _src.spatialBlend = 0f;
             _src.volume = Volume;
 
-            _tracks = new AudioClip[0];   // no playlist: only the background track plays
+            // The CashWorld MP3 soundtrack (Assets/Resources/Music), one song after another.
+            _tracks = Resources.LoadAll<AudioClip>("Music");
+            System.Array.Sort(_tracks, (a, b) => string.CompareOrdinal(a.name, b.name));
 
             // apply the saved mute state before anything plays
             SetMuted(Muted);
-
-            // The game plays one track on loop.
-            var gameTrack = Resources.Load<AudioClip>(GameTrackPath);
-            if (gameTrack != null)
-            {
-                _src.clip = gameTrack;
-                _src.loop = true;
-                _src.Play();
-                return;
-            }
+            PlayNext();
         }
 
         private void Update()
         {
-            if (_src.loop) return; // single game track is looping
             if (_tracks == null || _tracks.Length == 0) return;
             if (!_src.isPlaying) PlayNext();
         }

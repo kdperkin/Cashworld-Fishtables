@@ -44,12 +44,19 @@ namespace FishShooter.Gameplay
         [SerializeField] private int maxBosses = 2;
 
         [Header("Level bosses (timed, in order, then repeat)")]
-        [Tooltip("Minutes of play before the first level boss arrives.")]
-        [SerializeField] private float firstLevelBossMinutes = 10f / 60f;   // first one after 10 seconds
-        [Tooltip("Minutes between level bosses. The next one arrives on time whether or not the last one was caught.")]
-        [SerializeField] private float levelBossIntervalMinutes = 10f / 60f;   // a level boss every 10 seconds
+        // Seconds, not minutes. New field names so old values saved in the scene (2 and 3 minutes) no longer apply.
+        [Tooltip("Seconds of play before the first level boss arrives.")]
+        [SerializeField] private float firstLevelBossSeconds = 10f;
+        [Tooltip("Seconds between level bosses. The next one arrives on time whether or not the last one was caught.")]
+        [SerializeField] private float levelBossEverySeconds = 10f;
         [Tooltip("Most level bosses on screen at once.")]
-        [SerializeField] private int maxLevelBossesAlive = 3;
+        [SerializeField] private int maxLevelBossesOnScreen = 3;
+        [Tooltip("Smallest a level boss may look: its biggest side as a share of the screen.")]
+        [SerializeField] private float bossMinScreenShare = 0.25f;
+        [Tooltip("Largest a level boss may look, so it never fills the screen.")]
+        [SerializeField] private float bossMaxScreenShare = 0.6f;
+        [Tooltip("Seconds a level boss takes to cross the screen.")]
+        [SerializeField] private float bossCrossSeconds = 15f;
 
         [Header("Astronaut (charges the SPACE BLASTER)")]
         [Tooltip("Seconds between astronauts. One is kept alive at a time; catching it fills the blaster charge.")]
@@ -165,22 +172,87 @@ namespace FishShooter.Gameplay
             levels.Sort((a, b) => a.def.Level.CompareTo(b.def.Level));
             if (levels.Count == 0) yield break;
 
-            yield return new WaitForSeconds(firstLevelBossMinutes * 60f);
+            yield return new WaitForSeconds(firstLevelBossSeconds);
             int i = 0;
             while (true)
             {
                 var pick = levels[i];
                 // One level boss at a time: wait for the last one to leave or be caught before the next arrives
-                while (CountAliveLevelBosses() >= maxLevelBossesAlive) yield return new WaitForSeconds(1f);
-                var bossGo = Spawn(pick, BossPath(pick.def), false);
+                while (CountAliveLevelBosses() >= maxLevelBossesOnScreen) yield return new WaitForSeconds(1f);
+                var bossPath = BossPath(pick.def);
+                var bossGo = Spawn(pick, bossPath, false);
+                if (bossGo != null) { FitBossToScreen(bossGo); RouteBossOnScreen(bossGo, bossPath); }
                 var bossMove = bossGo != null ? bossGo.GetComponent<FishPathMovement>() : null;
                 if (bossMove != null) bossMove.AttackLunge = true;   // charges the screen halfway across
                 bool main = pick.def.Level == levels[levels.Count - 1].def.Level;
                 FishShooter.Audio.SoundManager.Instance?.PlayBossEntrance(pick.def.Name);
                 RaidBanner.Warn($"LEVEL {pick.def.Level}  {pick.def.Name.ToUpper()}{(main ? "  MAIN BOSS" : "")}  LEVEL BONUS x2-x5", main ? new Color(0.4f, 0.9f, 1f) : new Color(1f, 0.75f, 0.2f));
                 i = (i + 1) % levels.Count;
-                yield return new WaitForSeconds(levelBossIntervalMinutes * 60f);
+                yield return new WaitForSeconds(levelBossEverySeconds);
             }
+        }
+
+        /// <summary>
+        /// Moves a level boss's route so it starts with its nose just past the screen edge and leaves just past
+        /// the other edge, and sets its speed so the crossing takes about bossCrossSeconds.
+        /// </summary>
+        private void RouteBossOnScreen(GameObject go, Vector3[] path)
+        {
+            var cam = Camera.main;
+            var mover = go.GetComponent<FishPathMovement>();
+            if (cam == null || cam.orthographic || mover == null || path == null || path.Length < 2) return;
+            var rs = go.GetComponentsInChildren<Renderer>();
+            bool any = false; Bounds b = default;
+            foreach (var r in rs)
+            {
+                if (r == null || r is ParticleSystemRenderer) continue;
+                if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+            }
+            float halfBody = any ? Mathf.Max(b.extents.x, b.extents.z) : 6f;
+            float z = path[path.Length / 2].z;
+            float dist = Mathf.Max(1f, z - cam.transform.position.z);
+            float halfView = dist * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * cam.aspect;
+            float edge = halfView + halfBody * 0.7f;   // most of the body off screen, the head peeking in
+            bool leftToRight = path[path.Length - 1].x > path[0].x;
+            float startX = cam.transform.position.x + (leftToRight ? -edge : edge);
+            float endX = cam.transform.position.x + (leftToRight ? edge : -edge);
+            float oldStart = path[0].x, oldEnd = path[path.Length - 1].x;
+            var p = new Vector3[path.Length];
+            for (int i = 0; i < path.Length; i++)
+            {
+                float t = Mathf.Approximately(oldEnd, oldStart) ? i / (float)(path.Length - 1) : (path[i].x - oldStart) / (oldEnd - oldStart);
+                p[i] = new Vector3(Mathf.Lerp(startX, endX, t), path[i].y, path[i].z);
+            }
+            go.transform.position = p[0];
+            float length = 0f;
+            for (int i = 1; i < p.Length; i++) length += Vector3.Distance(p[i - 1], p[i]);
+            mover.InitializePath(p, length / Mathf.Max(4f, bossCrossSeconds));
+            mover.AttackLunge = true;
+        }
+
+        /// <summary>Scales a level boss so its biggest side is between a quarter and 60% of the screen at the depth it swims.</summary>
+        private void FitBossToScreen(GameObject go)
+        {
+            var cam = Camera.main;
+            if (cam == null || cam.orthographic) return;
+            var rs = go.GetComponentsInChildren<Renderer>();
+            bool any = false; Bounds b = default;
+            foreach (var r in rs)
+            {
+                if (r == null || r is ParticleSystemRenderer) continue;
+                if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+            }
+            if (!any) return;
+            float dist = Mathf.Max(1f, Vector3.Dot(b.center - cam.transform.position, cam.transform.forward));
+            float viewH = 2f * dist * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float viewW = viewH * cam.aspect;
+            float share = Mathf.Max(b.size.x / viewW, b.size.y / viewH);
+            if (share <= 0.0001f) return;
+            float target = Mathf.Clamp(share, bossMinScreenShare, bossMaxScreenShare);
+            if (Mathf.Abs(target - share) < 0.01f) return;
+            go.transform.localScale *= target / share;
+            var fc = go.GetComponent<FishCreature>();
+            if (fc != null) fc.RebaseScale();
         }
 
         /// <summary>A slow, wide crossing for a level boss: enters off one side, drifts gently, leaves off the other.</summary>

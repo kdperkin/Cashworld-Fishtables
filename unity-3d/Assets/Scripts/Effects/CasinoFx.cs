@@ -71,15 +71,30 @@ namespace FishShooter.Gameplay
             Play(Kind.Singularity, pos, 2.2f, 0.32f, 0.45f, 1.05f, Random.Range(-260f, 260f), Random.Range(0f, 360f), null, 1.1f);
         }
 
-        /// <summary>A catch. multiple = win / bet. The blast grows with the win; big ones add the jackpot burst and a shake.</summary>
-        public static void Win(Vector3 pos, float multiple, bool boss)
+        /// <summary>
+        /// The portal that swallows a caught character. bodySize = the character's on-screen size in world units.
+        /// A spinning neon vortex opens a bit wider than the body, with a bright core flash.
+        /// </summary>
+        public static void Portal(Vector3 pos, float bodySize, bool boss)
+        {
+            float size = Mathf.Max(boss ? 16f : 6.5f, bodySize * (boss ? 1.4f : 2.2f));
+            float life = boss ? 1.6f : 1.1f;
+            Play(Kind.Vortex, pos, size, life, 0.15f, 1.15f, boss ? 260f : 420f, Random.Range(0f, 360f), null, 1.35f);
+            Play(Kind.Singularity, pos, size * 0.6f, life * 0.8f, 0.2f, 1.1f, -300f, Random.Range(0f, 360f), null, 1.4f);
+            GalaxyFx.Shake(boss ? 0.35f : 0.08f, boss ? 0.5f : 0.15f);
+        }
+
+        /// <summary>A catch. multiple = win / bet. The cash blast is sized to the character and grows with the win; big ones add the jackpot burst and a shake.</summary>
+        public static void Win(Vector3 pos, float multiple, bool boss, float bodySize = 2f)
         {
             float m = Mathf.Max(1f, multiple);
-            float size = Mathf.Clamp(3f + Mathf.Log(m, 2f) * 1.1f, 3f, 10f);
-            Play(Kind.CashBlast, pos + Vector3.up * size * 0.15f, size, 0.95f, 0.3f, 1.1f, 0f, Random.Range(-8f, 8f), null, 1.25f, Vector3.up * 0.8f);
+            float size = Mathf.Clamp(Mathf.Max(5f, bodySize * 1.5f) + Mathf.Log(m, 2f) * 1.4f, 5f, boss ? 26f : 16f);
+            // the cash erupts from the top of the portal so both stay visible
+            Play(Kind.CashBlast, pos + Vector3.up * size * 0.5f, size, 1.3f, 0.3f, 1.15f, 0f, Random.Range(-8f, 8f), null, 1.35f, Vector3.up * 1.2f);
+            GalaxyFx.CoinBurst(pos, Mathf.RoundToInt(6 + Mathf.Log(m, 2f) * 4 + (boss ? 20 : 0)));
             if (boss || m >= 30f)
             {
-                float big = boss ? 14f : Mathf.Clamp(6f + Mathf.Log(m, 2f), 7f, 12f);
+                float big = boss ? Mathf.Max(18f, bodySize * 1.4f) : Mathf.Clamp(8f + Mathf.Log(m, 2f), 9f, 16f);
                 Play(Kind.Jackpot, pos, big, 1.5f, 0.2f, 1.05f, 25f, 0f, null, 1.35f);
                 if (boss) Play(Kind.Vortex, pos, big * 1.2f, 1.6f, 0.4f, 1.3f, 220f, 0f, null, 0.9f);
                 GalaxyFx.Shake(boss ? 0.45f : 0.22f, boss ? 0.6f : 0.3f);

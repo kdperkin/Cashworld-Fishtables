@@ -22,8 +22,8 @@ namespace FishShooter.Audio
         private static readonly string[] WeaponNames = { "Plasma_Blaster", "Frost_Laser", "Quantum_Railgun" };
         private static readonly string[] BossNames = { "Cash_Leviathan", "Galactic_Mosasaur", "Iron_Kraken_X", "Orbit_Dolphin", "Royal_Sea_Lion", "Tidal_Warshark" };
 
-        // Looping machine hum under the casino track (slot-pack 12_Machine_Motor_Hum).
-        public const string AmbienceClip = "SlotPack/12_Machine_Motor_Hum";
+        // No looping ambience: the MP3 soundtrack is the only background sound.
+        public const string AmbienceClip = null;
 
         private void Awake()
         {
@@ -131,10 +131,11 @@ namespace FishShooter.Audio
         // ---------- Public API ----------
 
         // Weapon fire. Cannon uses Plasma Blaster, machine gun uses Frost Laser, lock-on uses Quantum Railgun.
-        // Every shot is a lever pull.
+        // Every shot uses that weapon's own fire sound (no lever clicks).
         public void PlayShoot(int weaponIndex, float pitch = 1.0f)
         {
-            if (!PlaySlot("01_Lever_Pull", pitch)) PlaySFX(_shootClip, pitch);
+            var clip = Imported("Weapons/" + WeaponNames[Mathf.Clamp(weaponIndex, 0, WeaponNames.Length - 1)] + "_Fire");
+            if (clip != null) PlayClip(clip, pitch, 0.55f); else PlaySFX(_shootClip, pitch);
         }
 
         // Kept for existing callers.
@@ -153,7 +154,8 @@ namespace FishShooter.Audio
         // Boss entrance: the reels spin up like a drum roll.
         public void PlayBossEntrance(string speciesName)
         {
-            PlaySlot("03_Slot_Reels", 1f);
+            // each boss species has its own entrance roar (no slot-reel clicking)
+            PlayClip(Imported("Bosses/" + BossFileName(speciesName) + "_Entrance"), 1f, 0.8f);
         }
 
         public void PlayBossAttack(string speciesName)
@@ -168,7 +170,8 @@ namespace FishShooter.Audio
 
         public void PlayHit()
         {
-            if (!PlaySlot("10_Metal_Clank", Random.Range(0.9f, 1.15f))) PlaySFX(_hitClip, Random.Range(0.9f, 1.15f));
+            // soft thud only (the metal clank on every hit was too clicky)
+            if (_sfxSource != null) { _sfxSource.pitch = Random.Range(0.9f, 1.1f); _sfxSource.PlayOneShot(_hitClip, 0.25f); }
         }
 
         // Plays one slot-pack clip by name (files in Assets/Resources/Audio/SlotPack). Returns false if it is missing.
@@ -200,7 +203,7 @@ namespace FishShooter.Audio
                 case 1: PlaySlot("07_Coins_Into_Metal_Tray", 1f); break;
                 case 2:
                     PlaySlot("07_Coins_Into_Metal_Tray", 1f);
-                    PlaySlot("04_Mechanical_Ratchet", 1.1f);
+                    PlayImported("Treasure/Gold_Burst", 1f);
                     break;
                 case 3:
                     PlaySlot("11_Arcade_Win_Jingle", 1f);
@@ -243,23 +246,18 @@ namespace FishShooter.Audio
             PlaySlot("08_Coin_Shower", 1f);
         }
 
-        // Bet change: arcade button press with a ratchet tick.
+        // Bet change: one arcade button press.
         public void PlayBetChange()
         {
-            bool button = PlaySlot("05_Arcade_Button", 1f);
-            PlaySlot("04_Mechanical_Ratchet", 1.2f);
-            if (!button) PlaySFX(_betChangeClip, 1.2f);
+            if (!PlaySlot("05_Arcade_Button", 1f)) PlaySFX(_betChangeClip, 1.2f);
         }
 
-        // One blaster cell filled: a ratchet tick that climbs in pitch with each cell.
-        public void PlayChargeTick(int cell)
-        {
-            PlaySlot("04_Mechanical_Ratchet", 0.85f + 0.05f * Mathf.Clamp(cell, 0, 12));
-        }
+        // Blaster cells fill silently (the per-shot ratchet tick was the continuous clicking).
+        public void PlayChargeTick(int cell) { }
 
         public void PlayWarp()
         {
-            PlayClip(Imported("Space/Warp_Jump"), 1f);
+            PlayClip(Imported("Space/Warp_Jump"), 1f, 0.45f);
         }
 
         // ---------- Helpers ----------
@@ -273,11 +271,11 @@ namespace FishShooter.Audio
             return BossNames[h % BossNames.Length];
         }
 
-        private void PlayClip(AudioClip clip, float pitch)
+        private void PlayClip(AudioClip clip, float pitch, float volume = 1f)
         {
             if (clip == null || _sfxSource == null) return;
             _sfxSource.pitch = pitch;
-            _sfxSource.PlayOneShot(clip);
+            _sfxSource.PlayOneShot(clip, volume);
         }
 
         private void PlaySFX(AudioClip clip, float pitch = 1.0f)
