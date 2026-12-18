@@ -1,4 +1,5 @@
 using System.Collections;
+using FishShooter.Audio;
 using FishShooter.Gameplay;
 using TMPro;
 using UnityEngine;
