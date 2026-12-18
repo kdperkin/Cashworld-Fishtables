@@ -66,6 +66,8 @@ namespace FishShooter.EditorTools
                 body.transform.localPosition = Vector3.zero;
                 body.transform.localRotation = model.transform.localRotation;
                 body.transform.localScale = model.transform.localScale;
+                // use the light copies of the Meshy meshes when they exist (CashWorld > Slim character models)
+                foreach (var mf in body.GetComponentsInChildren<MeshFilter>(true)) mf.sharedMesh = MeshSlimmer.SlimFor(mf.sharedMesh);
 
                 foreach (var r in body.GetComponentsInChildren<Renderer>())
                 {

@@ -22,7 +22,7 @@ namespace FishShooter.Gameplay
 
         // Straight Laser: the Azure Thunder Cannon 3D model replaces the barrel while that weapon is selected.
         // Loaded from Resources, so it needs no scene setup. Tune the scale and turn here if it looks off.
-        const string LaserModelPath = "Weapons/AzureThunderCannon/Meshy_AI_Azure_Thunder_Cannon_20261216_texture";
+        const string LaserModelPath = "Weapons/AzureThunderCannon/AzureThunderCannon";   // light prefab (MeshSlimmer); the heavy FBX lives outside Resources
         const float LaserModelScale = 1f;
         static readonly Vector3 LaserModelTurn = new Vector3(0f, 0f, 0f);
 

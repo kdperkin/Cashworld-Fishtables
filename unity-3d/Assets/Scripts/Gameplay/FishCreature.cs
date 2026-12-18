@@ -130,7 +130,10 @@ namespace FishShooter.Gameplay
             var cam = Camera.main;
             if (cam != null) _tag.transform.rotation = cam.transform.rotation;   // always readable
             // Keep the label the same size on screen even though the fish itself is scaled
-            _tag.transform.localScale = Vector3.one * (TagWorldScale / Mathf.Max(0.0001f, transform.lossyScale.x));
+            // ...and never mirrored: a character flipped to face its swim direction has a negative scale, so cancel it per axis
+            Vector3 ls = transform.lossyScale;
+            float sx = Mathf.Max(0.0001f, Mathf.Abs(ls.x)), sy = Mathf.Max(0.0001f, Mathf.Abs(ls.y)), sz = Mathf.Max(0.0001f, Mathf.Abs(ls.z));
+            _tag.transform.localScale = new Vector3(TagWorldScale / sx * Mathf.Sign(ls.x), TagWorldScale / sy * Mathf.Sign(ls.y), TagWorldScale / sz * Mathf.Sign(ls.z));
         }
 
         public void SetVariant(FishVariant variant)

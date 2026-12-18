@@ -16,6 +16,13 @@ namespace FishShooter.EditorTools
             s.quality = 0.5f;
             imp.defaultSampleSettings = s;
             imp.loadInBackground = true;
+
+            // Web build: lighter audio so the browser download stays small (the Mac editor keeps the settings above)
+            var web = imp.GetOverrideSampleSettings("WebGL");
+            web.loadType = AudioClipLoadType.CompressedInMemory;
+            web.compressionFormat = AudioCompressionFormat.AAC;
+            web.quality = 0.3f;
+            imp.SetOverrideSampleSettings("WebGL", web);
         }
     }
 }
