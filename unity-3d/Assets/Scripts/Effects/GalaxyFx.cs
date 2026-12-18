@@ -43,6 +43,11 @@ namespace FishShooter.Gameplay
             }
             var c = color; c.a = alpha;
             m.SetColor("_BaseColor", c);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // The web build draws without the HDR glow, so strong emission turns every orb flat white.
+            // Keep the brightness just under white so the colour still shows.
+            emission = Mathf.Min(emission, 1.1f);
+#endif
             m.SetColor("_EmissionColor", color * emission);
             m.EnableKeyword("_EMISSION");
             return m;
