@@ -134,10 +134,15 @@ namespace FishShooter.Gameplay
             Vector3 ls = transform.lossyScale;
             float sx = Mathf.Max(0.0001f, Mathf.Abs(ls.x)), sy = Mathf.Max(0.0001f, Mathf.Abs(ls.y)), sz = Mathf.Max(0.0001f, Mathf.Abs(ls.z));
             _tag.transform.localScale = new Vector3(TagWorldScale / sx, TagWorldScale / sy, TagWorldScale / sz);
-            // if the final on-screen transform is mirrored (negative determinant), flip it back
-            if (_tag.transform.localToWorldMatrix.determinant < 0f)
+            // A flipped or turned character can leave the label mirrored or upside down.
+            // Compare the label's real on-screen axes with the camera's and flip any that point the wrong way.
+            if (cam != null)
             {
-                var s = _tag.transform.localScale; s.x = -s.x; _tag.transform.localScale = s;
+                var m = _tag.transform.localToWorldMatrix;
+                var s = _tag.transform.localScale;
+                if (Vector3.Dot(m.GetColumn(0), cam.transform.right) < 0f) s.x = -s.x;
+                if (Vector3.Dot(m.GetColumn(1), cam.transform.up) < 0f) s.y = -s.y;
+                _tag.transform.localScale = s;
             }
         }
 
