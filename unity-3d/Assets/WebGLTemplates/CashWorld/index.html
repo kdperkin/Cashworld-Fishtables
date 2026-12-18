@@ -112,14 +112,14 @@
     document.getElementById("ldPct").textContent = pct + "%";
   }
 </script>
-<script src="Build/{{{ LOADER_FILENAME }}}"></script>
+<script src="Build/{{{ LOADER_FILENAME }}}?v={{{ PRODUCT_VERSION }}}"></script>
 <script>
   var canvas = document.querySelector("#unity-canvas");
   var buildUrl = "Build";
   var config = {
-    dataUrl: buildUrl + "/{{{ DATA_FILENAME }}}",
-    frameworkUrl: buildUrl + "/{{{ FRAMEWORK_FILENAME }}}",
-    codeUrl: buildUrl + "/{{{ CODE_FILENAME }}}",
+    dataUrl: buildUrl + "/{{{ DATA_FILENAME }}}?v={{{ PRODUCT_VERSION }}}",
+    frameworkUrl: buildUrl + "/{{{ FRAMEWORK_FILENAME }}}?v={{{ PRODUCT_VERSION }}}",
+    codeUrl: buildUrl + "/{{{ CODE_FILENAME }}}?v={{{ PRODUCT_VERSION }}}",
     streamingAssetsUrl: "StreamingAssets",
     companyName: "{{{ COMPANY_NAME }}}",
     productName: "{{{ PRODUCT_NAME }}}",
