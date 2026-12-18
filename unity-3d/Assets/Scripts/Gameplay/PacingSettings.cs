@@ -12,8 +12,8 @@ namespace FishShooter.Gameplay
     public static class PacingSettings
     {
         // Public client key. Row Level Security allows this key to read only the 'pace' row.
-        private const string SupabaseUrl = "https://isrmkqpjjrtejondytfz.supabase.co";
-        private const string PublishableKey = "sb_publishable_jP9cZgDSzShGckzqEz9sTQ_VbGq4UuD";
+        // Read from the Railway backend, the same place the admin Limits & pacing switch saves to.
+        private const string PacingUrl = "https://cashworld-backend-production.up.railway.app/api/pace";
         private const int TimeoutSeconds = 5;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -28,12 +28,9 @@ namespace FishShooter.Gameplay
         private static IEnumerator Fetch()
         {
             // Pacing stays on until the answer arrives.
-            string url = SupabaseUrl + "/rest/v1/game_settings?key=eq.pace&select=value";
-            using (var req = UnityWebRequest.Get(url))
+            using (var req = UnityWebRequest.Get(PacingUrl))
             {
                 req.timeout = TimeoutSeconds;
-                req.SetRequestHeader("apikey", PublishableKey);
-                req.SetRequestHeader("Authorization", "Bearer " + PublishableKey);
                 yield return req.SendWebRequest();
 
                 if (req.result != UnityWebRequest.Result.Success)
