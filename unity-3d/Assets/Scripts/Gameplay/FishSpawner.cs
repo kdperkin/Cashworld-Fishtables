@@ -38,9 +38,12 @@ namespace FishShooter.Gameplay
         [SerializeField] private List<FishSpawnConfig> fishConfigs = new List<FishSpawnConfig>();
 
         [Header("Spawn Rate")]
-        [SerializeField] private float minSpawnInterval = 0.15f;
-        [SerializeField] private float maxSpawnInterval = 0.5f;
-        [SerializeField] private int maxSimultaneousFish = 70;
+        // New field names so the old values saved in the scene (30 fish, one every 0.8-1.8s) no longer apply.
+        [SerializeField] private float spawnEveryMin = 0.2f;
+        [SerializeField] private float spawnEveryMax = 0.55f;
+        [SerializeField] private int maxFishOnScreen = 60;
+        [Tooltip("Small characters are this many times more likely to be picked.")]
+        [SerializeField] private float smallBoost = 1.8f;
         [SerializeField] private int maxBosses = 2;
 
         [Header("Level bosses (timed, in order, then repeat)")]
@@ -193,14 +196,15 @@ namespace FishShooter.Gameplay
         }
 
         /// <summary>
-        /// Moves a level boss's route so it starts with its nose just past the screen edge and leaves just past
-        /// the other edge, and sets its speed so the crossing takes about bossCrossSeconds.
+        /// Gives a level boss a route from a random angle (side, corner or diagonal): it enters with its head just
+        /// past the screen edge, crosses, and leaves past the far edge in about bossCrossSeconds.
+        /// Crab bosses keep walking along the bottom, from either side.
         /// </summary>
         private void RouteBossOnScreen(GameObject go, Vector3[] path)
         {
-            var cam = Camera.main;
             var mover = go.GetComponent<FishPathMovement>();
-            if (cam == null || cam.orthographic || mover == null || path == null || path.Length < 2) return;
+            if (mover == null || path == null || path.Length < 2) return;
+            var fc = go.GetComponent<FishCreature>();
             var rs = go.GetComponentsInChildren<Renderer>();
             bool any = false; Bounds b = default;
             foreach (var r in rs)
@@ -208,27 +212,110 @@ namespace FishShooter.Gameplay
                 if (r == null || r is ParticleSystemRenderer) continue;
                 if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
             }
-            float halfBody = any ? Mathf.Max(b.extents.x, b.extents.z) : 6f;
+            float halfBody = any ? Mathf.Max(b.extents.x, b.extents.y) : 6f;
             float z = path[path.Length / 2].z;
-            float dist = Mathf.Max(1f, z - cam.transform.position.z);
-            float halfView = dist * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * cam.aspect;
-            float edge = halfView + halfBody * 0.7f;   // most of the body off screen, the head peeking in
-            bool leftToRight = path[path.Length - 1].x > path[0].x;
-            float startX = cam.transform.position.x + (leftToRight ? -edge : edge);
-            float endX = cam.transform.position.x + (leftToRight ? edge : -edge);
-            float oldStart = path[0].x, oldEnd = path[path.Length - 1].x;
-            var p = new Vector3[path.Length];
-            for (int i = 0; i < path.Length; i++)
+            Vector3[] p;
+            bool crawl = fc != null && fc.Def != null && fc.Def.Motion == SwimStyle.Crawl;
+            if (crawl)
             {
-                float t = Mathf.Approximately(oldEnd, oldStart) ? i / (float)(path.Length - 1) : (path[i].x - oldStart) / (oldEnd - oldStart);
-                p[i] = new Vector3(Mathf.Lerp(startX, endX, t), path[i].y, path[i].z);
+                // crabs: along the floor, entering right at the edge
+                ViewAt(z, out float cx, out float cy, out float hw, out float hh);
+                float edge = hw + halfBody * 0.7f;
+                bool lr = Random.value > 0.5f;
+                p = new Vector3[path.Length];
+                for (int i = 0; i < path.Length; i++)
+                {
+                    float t = i / (float)(path.Length - 1);
+                    p[i] = new Vector3(cx + Mathf.Lerp(lr ? -edge : edge, lr ? edge : -edge, t), path[i].y, path[i].z);
+                }
             }
+            else p = EdgeRoute(z, halfBody * 0.7f, 1.6f, 6, 62f, 0.35f);
             go.transform.position = p[0];
             float length = 0f;
             for (int i = 1; i < p.Length; i++) length += Vector3.Distance(p[i - 1], p[i]);
             mover.InitializePath(p, length / Mathf.Max(4f, bossCrossSeconds));
             mover.AttackLunge = true;
         }
+
+        // ---------------- Routes from every direction ----------------
+
+        /// <summary>The visible area at depth z: centre and half width / half height in world units.</summary>
+        private void ViewAt(float z, out float cx, out float cy, out float hw, out float hh)
+        {
+            var cam = Camera.main;
+            if (cam == null || cam.orthographic)
+            {
+                cx = (xMin + xMax) * 0.5f; cy = (yMin + yMax) * 0.5f; hw = (xMax - xMin) * 0.5f; hh = (yMax - yMin) * 0.5f;
+                return;
+            }
+            float dist = Mathf.Max(1f, z - cam.transform.position.z);
+            hh = dist * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            hw = hh * cam.aspect;
+            cx = cam.transform.position.x; cy = cam.transform.position.y;
+        }
+
+        // distance from p (relative to the centre) along d to the edge of a box of half size hw x hh
+        private static float ExitT(Vector2 p, Vector2 d, float hw, float hh)
+        {
+            float tx = Mathf.Abs(d.x) > 1e-4f ? ((d.x > 0f ? hw : -hw) - p.x) / d.x : float.MaxValue;
+            float ty = Mathf.Abs(d.y) > 1e-4f ? ((d.y > 0f ? hh : -hh) - p.y) / d.y : float.MaxValue;
+            return Mathf.Max(0f, Mathf.Min(tx, ty));
+        }
+
+        /// <summary>
+        /// A route that enters from a random direction (any side, corner or diagonal) and leaves on the far side.
+        /// pad = how far past the edge it starts and ends; wiggle = sideways curve size; maxAngle = steepest travel
+        /// (degrees from level, so nothing swims straight up or down); spread = how far off-centre the line can pass.
+        /// </summary>
+        private Vector3[] EdgeRoute(float z, float pad, float wiggle, int n, float maxAngle = 75f, float spread = 0.65f)
+        {
+            ViewAt(z, out float cx, out float cy, out float hw, out float hh);
+            // travel angle: a third level-ish, a third diagonal, a third steep (from the top or bottom)
+            float r = Random.value;
+            float ang = r < 0.33f ? Random.Range(-22f, 22f) : r < 0.66f ? Random.Range(25f, 50f) * (Random.value > 0.5f ? 1f : -1f)
+                                    : Random.Range(50f, maxAngle) * (Random.value > 0.5f ? 1f : -1f);
+            ang = Mathf.Clamp(ang, -maxAngle, maxAngle);
+            if (Random.value > 0.5f) ang += 180f;   // either way across
+            Vector2 d = new Vector2(Mathf.Cos(ang * Mathf.Deg2Rad), Mathf.Sin(ang * Mathf.Deg2Rad));
+            Vector2 perp = new Vector2(-d.y, d.x);
+            Vector2 mid = perp * Random.Range(-spread, spread) * Mathf.Min(hw, hh);
+            float bw = hw + pad, bh = hh + pad;
+            Vector2 a = mid - d * ExitT(mid, -d, bw, bh);
+            Vector2 e = mid + d * ExitT(mid, d, bw, bh);
+            float freq = Random.Range(0.6f, 1.6f), phase = Random.Range(0f, Mathf.PI * 2f);
+            float zEnd = Mathf.Clamp(z + Random.Range(-2f, 2f), zMin, zMax + 2f);
+            var pts = new Vector3[n];
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)(n - 1);
+                Vector2 q = Vector2.Lerp(a, e, t);
+                float ends = Mathf.Sin(t * Mathf.PI);   // no wiggle at the entry and exit points
+                q += perp * Mathf.Sin(t * Mathf.PI * 2f * freq + phase) * wiggle * ends;
+                pts[i] = new Vector3(cx + q.x, cy + q.y, Mathf.Lerp(z, zEnd, t));
+            }
+            return pts;
+        }
+
+        /// <summary>Adds a loop-the-loop in the middle of a route (small characters only).</summary>
+        private static Vector3[] AddLoop(Vector3[] pts, float radius)
+        {
+            int m = pts.Length / 2;
+            Vector3 c = pts[m];
+            Vector3 dir = (pts[m + 1] - pts[m - 1]); dir.z = 0f; dir.Normalize();
+            Vector3 up = new Vector3(-dir.y, dir.x, 0f);
+            if (Random.value > 0.5f) up = -up;
+            var list = new List<Vector3>(pts.Length + 4);
+            for (int i = 0; i < m; i++) list.Add(pts[i]);
+            list.Add(c);
+            list.Add(c + dir * radius + up * radius);
+            list.Add(c + up * radius * 2f);
+            list.Add(c - dir * radius + up * radius);
+            list.Add(c + dir * radius * 0.3f);
+            for (int i = m + 1; i < pts.Length; i++) list.Add(pts[i]);
+            return list.ToArray();
+        }
+
+        private float WeightOf(CharacterDef d) => d.Weight * (d.Tier == CharacterTier.Small ? smallBoost : 1f);
 
         /// <summary>Scales a level boss so its biggest side is between a quarter and 60% of the screen at the depth it swims.</summary>
         private void FitBossToScreen(GameObject go)
@@ -293,8 +380,8 @@ namespace FishShooter.Gameplay
 
             while (true)
             {
-                yield return new WaitForSeconds(Random.Range(minSpawnInterval, maxSpawnInterval));
-                if (FishCreature.Active.Count >= maxSimultaneousFish) continue;
+                yield return new WaitForSeconds(Random.Range(spawnEveryMin, spawnEveryMax));
+                if (FishCreature.Active.Count >= maxFishOnScreen) continue;
 
                 var pick = Pick();
                 if (pick.def == null) continue;
@@ -352,14 +439,14 @@ namespace FishShooter.Gameplay
                 if (d.IsBoss && bosses >= maxBosses) continue;
                 if (d.IsSpecial && specialsAlive.Contains(d.Id)) continue; // one of each special at a time
                 options.Add(p);
-                total += d.Weight;
+                total += WeightOf(d);
             }
             if (options.Count == 0) return (default, null);
 
             float r = Random.Range(0f, total);
             foreach (var o in options)
             {
-                r -= o.Item2.Weight;
+                r -= WeightOf(o.Item2);
                 if (r <= 0f) return o;
             }
             return options[options.Count - 1];
@@ -385,6 +472,7 @@ namespace FishShooter.Gameplay
             // every fish swims at its own pace; bosses are always the slowest on screen
             float bossSlow = d.IsBoss ? 0.45f : 1f;
             mover.InitializePath(path, d.Speed * Random.Range(0.6f, 1.4f) * bossSlow);
+            mover.Wander = d.IsBoss ? 0f : d.Tier == CharacterTier.Small ? Random.Range(0.7f, 1.3f) : d.Tier == CharacterTier.Medium ? Random.Range(0.3f, 0.6f) : 0f;
 
             if (announce && d.IsBoss)
             {
@@ -448,52 +536,18 @@ namespace FishShooter.Gameplay
 
         private Vector3[] Path(CharacterDef d)
         {
-            if (d.Id == "CosmicSpaceship") return FlyPath(d);
             if (d.Id == "SpaceFlamingo") return StrutPath(d);
-
             bool big = d.IsBoss || d.Tier == CharacterTier.Large;
-            float pad = big ? 8f : 4f;
-            int style = big ? Random.Range(0, 2) : Random.Range(0, 5);
-            if (style >= 3) return PatternPath(style == 3);
-            // Start and end at different depths so characters drift toward and away from the camera
-            float z0 = Random.Range(zMin, zMax), z1 = Random.Range(zMin, zMax);
-            if (big) { z0 = Mathf.Max(z0, 0f); z1 = Mathf.Max(z1, 0f); } // bosses stay back so they don't fill the screen
-            float startX, endX, startY, endY, midY1, midY2;
-
-            if (style == 0 || style == 1)
-            {
-                bool leftToRight = style == 0;
-                startX = leftToRight ? xMin - pad : xMax + pad;
-                endX = leftToRight ? xMax + pad : xMin - pad;
-                float lo = big ? yMin + 2f : yMin, hi = big ? yMax - 2f : yMax;
-                startY = Random.Range(lo, hi);
-                endY = Random.Range(lo, hi);
-                midY1 = startY + Random.Range(-3f, 3f);
-                midY2 = endY + Random.Range(-3f, 3f);
-            }
-            else
-            {
-                bool fromLeft = Random.value > 0.5f;
-                startX = fromLeft ? xMin - pad : xMax + pad;
-                endX = fromLeft ? xMax + pad : xMin - pad;
-                startY = yMax + 3f;
-                endY = Random.Range(yMin, yMax * 0.5f);
-                midY1 = (startY + endY) * 0.6f;
-                midY2 = (startY + endY) * 0.3f;
-            }
-
-            midY1 = Mathf.Clamp(midY1, yMin - 1f, yMax + 2f);
-            midY2 = Mathf.Clamp(midY2, yMin - 1f, yMax + 2f);
-
-            float zMid = (z0 + z1) * 0.5f + Random.Range(-1.5f, 1.5f);
-            return new[]
-            {
-                new Vector3(startX, startY, z0),
-                new Vector3(Mathf.Lerp(startX, endX, 0.25f), midY1, Mathf.Lerp(z0, zMid, 0.5f)),
-                new Vector3(Mathf.Lerp(startX, endX, 0.50f), (midY1 + midY2) * 0.5f, zMid),
-                new Vector3(Mathf.Lerp(startX, endX, 0.75f), midY2, Mathf.Lerp(zMid, z1, 0.5f)),
-                new Vector3(endX, endY, z1),
-            };
+            if (d.Motion == SwimStyle.Crawl && !big) return StrutPath(d);   // little crabs keep walking the floor
+            float z = Random.Range(zMin, zMax);
+            if (big) z = Mathf.Max(z, 0f);   // big ones stay back so they don't fill the screen
+            if (d.Id == "CosmicSpaceship") return EdgeRoute(z, d.Size + 2f, 0f, 5, 35f);   // ships fly straight
+            if (big) return EdgeRoute(z, d.Size * 0.8f + 2f, Random.Range(0.8f, 2.2f), 6, 60f);
+            // small and medium: curvy, chaotic routes from any side; some loop the loop
+            bool small = d.Tier == CharacterTier.Small;
+            var pts = EdgeRoute(z, d.Size + 2f, small ? Random.Range(1.5f, 4f) : Random.Range(1f, 2.5f), small ? 8 : 6, 72f);
+            if (small && Random.value < 0.3f) pts = AddLoop(pts, Random.Range(1.6f, 3f));
+            return pts;
         }
 
         // ---------------- Setup ----------------

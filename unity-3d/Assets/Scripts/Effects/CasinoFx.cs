@@ -68,7 +68,7 @@ namespace FishShooter.Gameplay
         /// <summary>A shot landed. Small and quick: the big show is saved for wins.</summary>
         public static void HitSpark(Vector3 pos)
         {
-            Play(Kind.Singularity, pos, 2.2f, 0.32f, 0.45f, 1.05f, Random.Range(-260f, 260f), Random.Range(0f, 360f), null, 1.1f);
+            Play(Kind.Singularity, pos, 3.2f, 0.38f, 0.45f, 1.1f, Random.Range(-260f, 260f), Random.Range(0f, 360f), null, 1.1f);
         }
 
         /// <summary>

@@ -32,6 +32,12 @@ namespace FishShooter.Gameplay
         private Vector3 _bobOffset;
         private float _chaos = 1f;   // per-fish variety: whales and jellies swing and pulse at their own pace
 
+        [Tooltip("0 = follows its route exactly. Small characters drift off it and dart in bursts.")]
+        public float Wander;
+        private float _seedA, _seedB;
+        private Vector3 _lastPos;
+        private Vector3 _baseScale = Vector3.one;
+
         // ---- Attack lunge (level bosses): halfway across, charge at the screen, shake, pull back, carry on ----
         [Header("Attack lunge")]
         public bool AttackLunge;
@@ -58,6 +64,8 @@ namespace FishShooter.Gameplay
             turnSpeed = turnSpd;
             _phase = Random.Range(0f, 100f);
             _chaos = Random.Range(0.6f, 1.6f);
+            _seedA = Random.Range(0f, 500f); _seedB = Random.Range(0f, 500f);
+            _baseScale = transform.localScale;
 
             var creature = GetComponent<FishCreature>();
             var src = creature != null ? GalaxyRaidPaytable.ModelSource(creature.Def) : null;
@@ -71,10 +79,14 @@ namespace FishShooter.Gameplay
                 if (r.sharedMaterial != null && r.sharedMaterial.HasProperty("_SwimFreq")) _swimFreq = r.sharedMaterial.GetFloat("_SwimFreq");
                 r.GetPropertyBlock(block);
                 block.SetFloat("_SwimPhase", _phase);
+                // bosses bend their bodies more so they flow instead of gliding stiffly
+                if (_boss && r.sharedMaterial != null && r.sharedMaterial.HasProperty("_SwimAmp"))
+                    block.SetFloat("_SwimAmp", r.sharedMaterial.GetFloat("_SwimAmp") * 1.7f);
                 r.SetPropertyBlock(block);
             }
 
             transform.position = waypoints[0];
+            _lastPos = waypoints[0];
             _prevTangent = Derivative(0f).normalized;
             transform.rotation = TargetRotation(_prevTangent, 0f);
             _initialized = true;
@@ -97,6 +109,12 @@ namespace FishShooter.Gameplay
                 case SwimStyle.Whale:  rhythm = 1f + 0.22f * _chaos * Mathf.Sin(t * _swimFreq * _chaos + _phase - 0.6f); break;
                 case SwimStyle.Crawl:  rhythm = 1f + 0.35f * Mathf.Sin(t * _swimFreq * 2f + _phase); break;   // each step pushes
                 default:               rhythm = 1f + 0.08f * Mathf.Sin(t * 0.9f + _phase); break;
+            }
+            if (Wander > 0f)
+            {
+                // sudden darts: short bursts of speed, then a coast
+                float burst = Mathf.Max(0f, Mathf.PerlinNoise(t * 1.3f + _seedA, _seedB) - 0.55f) * 4f;
+                rhythm *= 1f + Wander * burst;
             }
             float dist = speed * Mathf.Max(0.2f, rhythm) * dt;
 
@@ -145,6 +163,23 @@ namespace FishShooter.Gameplay
                 Vector3 side = Vector3.Cross(tangent, Vector3.forward).normalized;
                 pos += side * Mathf.Sin(t * 1.8f + _phase) * (_boss ? 0.6f : 0.35f);
             }
+            // ---- small characters drift off their route in smooth, random swerves ----
+            if (Wander > 0f)
+            {
+                Vector3 side = Vector3.Cross(tangent, Vector3.forward).normalized;
+                float n1 = (Mathf.PerlinNoise(t * 0.8f + _seedA, _seedB) - 0.5f) * 2f;
+                float n2 = (Mathf.PerlinNoise(_seedA, t * 0.6f + _seedB) - 0.5f) * 2f;
+                pos += side * n1 * 1.8f * Wander + Vector3.forward * n2 * 0.8f * Wander;
+                // face the way it is actually moving, swerves included
+                Vector3 moved = pos - _lastPos;
+                if (moved.sqrMagnitude > 1e-6f) tangent = Vector3.Slerp(tangent, moved.normalized, 0.65f).normalized;
+            }
+            _lastPos = pos;
+
+            // ---- bosses breathe: a slow swell of the whole body ----
+            if (_boss && _lungeT < 0f)
+                transform.localScale = _baseScale * (1f + 0.035f * Mathf.Sin(t * 1.5f + _phase));
+
             transform.position = pos + _lungeOffset;
 
             // ---- bank into turns ----
@@ -210,6 +245,11 @@ namespace FishShooter.Gameplay
                 case SwimStyle.Serpent:
                     rot *= Quaternion.Euler(Mathf.Sin(t * 1.1f + _phase) * 6f, Mathf.Sin(t * 1.4f + _phase) * 8f, 0f);
                     break;
+            }
+            if (_boss)
+            {
+                // a slow rolling flow through the whole body, so a boss never looks stiff
+                rot *= Quaternion.Euler(Mathf.Sin(t * 0.8f + _phase) * 6f, Mathf.Sin(t * 0.55f + _phase * 1.3f) * 8f, Mathf.Sin(t * 0.7f + _phase * 0.7f) * 7f);
             }
             return rot;
         }
