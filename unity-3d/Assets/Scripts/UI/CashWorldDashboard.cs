@@ -27,6 +27,8 @@ namespace FishShooter.UI
         private Image[] _cells;
         private int _charge;
         private const int Cells = 12;
+        private const int TapsPerCell = 2;
+        private int _tapsToCell;
         private GameObject _settings, _pausePanel, _picker;
         private bool _choosing;
         private Coroutine _toastRoutine;
@@ -389,6 +391,9 @@ namespace FishShooter.UI
         {
             // only player taps charge the blaster; laser hold, lock-on and auto-fire do not
             if (_cannon != null && !_cannon.LastShotWasTap) return;
+            // two taps per cell: the blaster fills at half the speed
+            _tapsToCell = (_tapsToCell + 1) % TapsPerCell;
+            if (_tapsToCell != 0) return;
             _charge = Mathf.Min(Cells, _charge + 1);
             ShowCharge();
             if (_charge >= Cells && !_choosing) OpenPicker();   // full: choose a special blaster

@@ -38,16 +38,18 @@ namespace FishShooter.Gameplay
         [SerializeField] private List<FishSpawnConfig> fishConfigs = new List<FishSpawnConfig>();
 
         [Header("Spawn Rate")]
-        [SerializeField] private float minSpawnInterval = 0.4f;
-        [SerializeField] private float maxSpawnInterval = 1.0f;
-        [SerializeField] private int maxSimultaneousFish = 46;
+        [SerializeField] private float minSpawnInterval = 0.15f;
+        [SerializeField] private float maxSpawnInterval = 0.5f;
+        [SerializeField] private int maxSimultaneousFish = 70;
         [SerializeField] private int maxBosses = 2;
 
         [Header("Level bosses (timed, in order, then repeat)")]
         [Tooltip("Minutes of play before the first level boss arrives.")]
-        [SerializeField] private float firstLevelBossMinutes = 0.5f;
+        [SerializeField] private float firstLevelBossMinutes = 10f / 60f;   // first one after 10 seconds
         [Tooltip("Minutes between level bosses. The next one arrives on time whether or not the last one was caught.")]
-        [SerializeField] private float levelBossIntervalMinutes = 0.5f;   // a level boss every 30 seconds
+        [SerializeField] private float levelBossIntervalMinutes = 10f / 60f;   // a level boss every 10 seconds
+        [Tooltip("Most level bosses on screen at once.")]
+        [SerializeField] private int maxLevelBossesAlive = 3;
 
         [Header("Astronaut (charges the SPACE BLASTER)")]
         [Tooltip("Seconds between astronauts. One is kept alive at a time; catching it fills the blaster charge.")]
@@ -119,6 +121,14 @@ namespace FishShooter.Gameplay
             }
         }
 
+        public static int CountAliveLevelBosses()
+        {
+            int n = 0;
+            foreach (var f in FishCreature.Active)
+                if (f != null && !f.IsDead && f.Def != null && f.Def.IsLevelBoss) n++;
+            return n;
+        }
+
         public static FishCreature FindAliveLevelBoss()
         {
             foreach (var f in FishCreature.Active)
@@ -161,7 +171,7 @@ namespace FishShooter.Gameplay
             {
                 var pick = levels[i];
                 // One level boss at a time: wait for the last one to leave or be caught before the next arrives
-                while (FindAliveLevelBoss() != null) yield return new WaitForSeconds(1f);
+                while (CountAliveLevelBosses() >= maxLevelBossesAlive) yield return new WaitForSeconds(1f);
                 var bossGo = Spawn(pick, BossPath(pick.def), false);
                 var bossMove = bossGo != null ? bossGo.GetComponent<FishPathMovement>() : null;
                 if (bossMove != null) bossMove.AttackLunge = true;   // charges the screen halfway across
@@ -217,7 +227,7 @@ namespace FishShooter.Gameplay
                 var pick = Pick();
                 if (pick.def == null) continue;
 
-                if (pick.def.Tier == CharacterTier.Small && Random.value < 0.5f) StartCoroutine(School(pick));
+                if (pick.def.Tier == CharacterTier.Small && Random.value < 0.7f) StartCoroutine(School(pick));
                 else Spawn(pick, Path(pick.def), true);
             }
         }
@@ -237,9 +247,11 @@ namespace FishShooter.Gameplay
             for (int i = 0; i < count; i++)
             {
                 var p = new Vector3[basePath.Length];
+                // each school member gets its own wave size, rhythm and timing, so the batch never moves in lockstep
+                float amp = Random.Range(0.6f, 1.8f), freq = Random.Range(0.35f, 0.6f), own = phase + Random.Range(-0.6f, 0.6f);
                 for (int k = 0; k < p.Length; k++)
                 {
-                    float wave = Mathf.Sin(k * 0.45f + phase) * 1.2f;   // stronger S-curve, as in the video
+                    float wave = Mathf.Sin(k * freq + own) * amp;
                     p[k] = basePath[k] + new Vector3(0f, wave, 0f);
                 }
                 Spawn(pick, p, false);

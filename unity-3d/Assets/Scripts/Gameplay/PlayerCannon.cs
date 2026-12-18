@@ -279,6 +279,30 @@ namespace FishShooter.Gameplay
             }
         }
 
+        // Each special weapon looks different: fire blaster = big orange fireball, target lock = magenta homing shot,
+        // straight laser = long cyan beam. The cannon keeps the default look.
+        private static void StyleShot(GameObject bullet, Weapon w)
+        {
+            Color tint; Vector3 scale;
+            switch (w)
+            {
+                case Weapon.FireBlaster: tint = new Color(1f, 0.42f, 0.08f); scale = Vector3.one * 2.1f; break;
+                case Weapon.LockOn:      tint = new Color(1f, 0.2f, 0.9f);   scale = Vector3.one * 1.3f; break;
+                case Weapon.StraightLaser: tint = new Color(0.3f, 1f, 1f);   scale = new Vector3(0.35f, 0.35f, 3.2f); break;
+                default: return;
+            }
+            bullet.transform.localScale = Vector3.Scale(bullet.transform.localScale, scale);
+            var mpb = new MaterialPropertyBlock();
+            foreach (var r in bullet.GetComponentsInChildren<Renderer>())
+            {
+                r.GetPropertyBlock(mpb);
+                mpb.SetColor("_BaseColor", tint);
+                mpb.SetColor("_Color", tint);
+                mpb.SetColor("_EmissionColor", tint * 2f);
+                r.SetPropertyBlock(mpb);
+            }
+        }
+
         public void FireShot()
         {
             _fireCooldown = 1f / Mathf.Max(0.1f, CurrentRate());
@@ -292,6 +316,7 @@ namespace FishShooter.Gameplay
             GameObject bullet = Instantiate(_projectilePrefab, spawnPos, Quaternion.LookRotation(fireDir.normalized));
             bullet.transform.parent = null;
             bullet.SetActive(true);
+            StyleShot(bullet, weapon);
 
             int currentBet = GameManager.Instance != null ? GameManager.Instance.CurrentBet : 1;
             var proj = bullet.GetComponent<PlasmaProjectile>();
