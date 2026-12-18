@@ -22,8 +22,8 @@ namespace FishShooter.Audio
         private static readonly string[] WeaponNames = { "Plasma_Blaster", "Frost_Laser", "Quantum_Railgun" };
         private static readonly string[] BossNames = { "Cash_Leviathan", "Galactic_Mosasaur", "Iron_Kraken_X", "Orbit_Dolphin", "Royal_Sea_Lion", "Tidal_Warshark" };
 
-        // No separate ambience file: the slot-pack background is the only music.
-        public const string AmbienceClip = "";
+        // Looping machine hum under the casino track (slot-pack 12_Machine_Motor_Hum).
+        public const string AmbienceClip = "SlotPack/12_Machine_Motor_Hum";
 
         private void Awake()
         {
