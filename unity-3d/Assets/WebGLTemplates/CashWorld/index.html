@@ -7,27 +7,85 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#050B15">
 <title>{{{ PRODUCT_NAME }}}</title>
+<link rel="preload" as="image" href="loading/girl-1.jpg">
 <style>
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100%;
     position: fixed; inset: 0; overflow: hidden;
     background: #050B15; overscroll-behavior: none;
     touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    font-family: system-ui, -apple-system, Arial, sans-serif; color: #F1F7FF;
   }
   #unity-container { position: fixed; inset: 0; width: 100%; height: 100%; }
   #unity-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
-  #unity-loading-bar {
-    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-    color: #F1F7FF; font-family: system-ui, Arial, sans-serif; font-size: 18px;
-  }
-  #unity-loading-bar.hidden { display: none; }
+
+  /* ---------- Loading screen: theme women + gold bar ---------- */
+  #loader { position: fixed; inset: 0; z-index: 10; overflow: hidden;
+    background: radial-gradient(ellipse at 30% 50%, #0d1c36 0%, #050B15 70%); transition: opacity .6s ease; }
+  #loader.done { opacity: 0; pointer-events: none; }
+  .ld-girls { position: absolute; right: 0; top: 0; bottom: 0; width: 58%;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 28%); mask-image: linear-gradient(90deg, transparent 0%, #000 28%); }
+  .ld-girls img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top;
+    opacity: 0; transform: scale(1.04); transition: opacity 1.2s ease, transform 6s ease; }
+  .ld-girls img.on { opacity: 1; transform: scale(1); }
+  .ld-panel { position: absolute; left: 6%; top: 50%; transform: translateY(-50%); width: min(44%, 520px); }
+  .ld-welcome { font-size: clamp(11px, 1.6vw, 18px); letter-spacing: .34em; text-transform: uppercase; color: #C9D6E6; }
+  .ld-logo { font-size: clamp(34px, 6.4vw, 84px); font-weight: 900; letter-spacing: .04em; line-height: 1; margin: 4px 0 2px;
+    background: linear-gradient(180deg, #FFF1B8, #E9B94E 55%, #B8862A); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 2px 14px rgba(233,185,78,.35)); }
+  .ld-game { font-size: clamp(13px, 2vw, 24px); font-weight: 800; font-style: italic; letter-spacing: .18em; color: #9DF7FA;
+    text-shadow: 0 0 14px rgba(56,217,232,.55); }
+  .ld-bar { position: relative; margin-top: clamp(16px, 3.4vw, 36px); height: clamp(12px, 1.6vw, 18px); border-radius: 999px;
+    background: rgba(5,14,26,.85); border: 1px solid rgba(245,204,123,.6); overflow: hidden;
+    box-shadow: 0 0 18px rgba(245,204,123,.18), inset 0 0 10px rgba(0,0,0,.6); }
+  .ld-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; border-radius: 999px;
+    background: linear-gradient(90deg, #C98F2A, #F2C25A 60%, #FFE9A0); box-shadow: 0 0 16px rgba(255,200,80,.8); transition: width .3s ease; }
+  .ld-fill::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent);
+    background-size: 40% 100%; background-repeat: no-repeat; animation: shine 1.6s linear infinite; }
+  @keyframes shine { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+  .ld-row { display: flex; justify-content: space-between; margin-top: 10px; font-size: clamp(12px, 1.5vw, 16px); }
+  .ld-pct { font-weight: 800; color: #FFD84D; font-variant-numeric: tabular-nums; }
+  .ld-tip { color: #9FB0C6; }
+  .ld-err { margin-top: 14px; color: #FF8291; font-weight: 700; font-size: 15px; }
+
+  /* ---------- Upright phone: ask to turn sideways ---------- */
+  #rotate { display: none; position: fixed; inset: 0; z-index: 20; background: rgba(5,11,21,.97);
+    flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; gap: 18px; }
+  #rotate .phone { width: 64px; height: 108px; border: 4px solid #E9B94E; border-radius: 14px; position: relative;
+    box-shadow: 0 0 22px rgba(233,185,78,.45); animation: turn 2.2s ease-in-out infinite; }
+  #rotate .phone::after { content: ""; position: absolute; left: 50%; bottom: 8px; width: 16px; height: 4px; margin-left: -8px; border-radius: 4px; background: #E9B94E; }
+  @keyframes turn { 0%, 20% { transform: rotate(0deg); } 50%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0deg); } }
+  #rotate b { font-size: 22px; color: #FFE7A6; }
+  #rotate span { font-size: 15px; color: #C9D6E6; max-width: 280px; line-height: 1.4; }
+  @media (orientation: portrait) and (max-width: 820px) { #rotate { display: flex; } }
 </style>
 </head>
 <body>
 <div id="unity-container">
   <canvas id="unity-canvas" tabindex="-1"></canvas>
-  <div id="unity-loading-bar"><div>Loading CashWorld...</div></div>
 </div>
+
+<div id="loader">
+  <div class="ld-girls" id="ldGirls">
+    <img class="on" src="loading/girl-1.jpg" alt="">
+    <img src="loading/girl-2.jpg" alt=""><img src="loading/girl-3.jpg" alt=""><img src="loading/girl-4.jpg" alt=""><img src="loading/girl-5.jpg" alt="">
+  </div>
+  <div class="ld-panel">
+    <div class="ld-welcome">Welcome to</div>
+    <div class="ld-logo">CASHWORLD</div>
+    <div class="ld-game">GALAXY RAID</div>
+    <div class="ld-bar"><div class="ld-fill" id="ldFill"></div></div>
+    <div class="ld-row"><span class="ld-tip" id="ldTip">Loading the galaxy...</span><span class="ld-pct" id="ldPct">0%</span></div>
+    <div class="ld-err" id="ldErr" hidden></div>
+  </div>
+</div>
+
+<div id="rotate" aria-live="polite">
+  <div class="phone"></div>
+  <b>Turn your phone sideways</b>
+  <span>Galaxy Raid plays best in landscape. It keeps loading while you turn.</span>
+</div>
+
 <script>
   // A tap should shoot, not zoom the page: stop double-tap zoom, iOS pinch, and multi-finger page scroll.
   document.addEventListener("dblclick", function (e) { e.preventDefault(); }, { passive: false });
@@ -39,11 +97,24 @@
   function refit() { window.dispatchEvent(new Event("resize")); }
   window.addEventListener("orientationchange", function () { clearTimeout(fitTimer); fitTimer = setTimeout(refit, 250); });
   window.addEventListener("resize", function () { clearTimeout(fitTimer); fitTimer = setTimeout(refit, 120); });
+
+  // Loading screen: a new theme woman every few seconds, and a few rotating tips
+  var girls = document.querySelectorAll("#ldGirls img"), gi = 0;
+  var tips = ["Loading the galaxy...", "Charging the cannons...", "Waking the bosses...", "Next time loads much faster."];
+  var ti = 0;
+  var girlTimer = setInterval(function () {
+    girls[gi].classList.remove("on"); gi = (gi + 1) % girls.length; girls[gi].classList.add("on");
+    ti = (ti + 1) % tips.length; document.getElementById("ldTip").textContent = tips[ti];
+  }, 3500);
+  function setProgress(p) {
+    var pct = Math.max(0, Math.min(100, Math.round(p * 100)));
+    document.getElementById("ldFill").style.width = pct + "%";
+    document.getElementById("ldPct").textContent = pct + "%";
+  }
 </script>
 <script src="Build/{{{ LOADER_FILENAME }}}"></script>
 <script>
   var canvas = document.querySelector("#unity-canvas");
-  var loadingBar = document.querySelector("#unity-loading-bar");
   var buildUrl = "Build";
   var config = {
     dataUrl: buildUrl + "/{{{ DATA_FILENAME }}}",
@@ -54,10 +125,11 @@
     productName: "{{{ PRODUCT_NAME }}}",
     productVersion: "{{{ PRODUCT_VERSION }}}"
   };
-  createUnityInstance(canvas, config, function (p) { loadingBar.firstElementChild.textContent = "Loading CashWorld... " + Math.round(p * 100) + "%"; }).then(function () {
-    loadingBar.classList.add("hidden");
+  createUnityInstance(canvas, config, setProgress).then(function () {
+    setProgress(1);
+    setTimeout(function () { document.getElementById("loader").classList.add("done"); clearInterval(girlTimer); }, 300);
   }).catch(function (message) {
-    loadingBar.firstElementChild.textContent = "CashWorld could not start: " + message;
+    var e = document.getElementById("ldErr"); e.hidden = false; e.textContent = "CashWorld could not start: " + message;
   });
 </script>
 </body>

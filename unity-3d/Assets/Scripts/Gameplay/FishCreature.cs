@@ -92,6 +92,13 @@ namespace FishShooter.Gameplay
         private void BuildValueTag()
         {
             if (_tag != null) Destroy(_tag.gameObject);
+            // Prefabs carry a ValueTag saved when they were built; the script never updates that copy, so it
+            // flips with the character and reads backwards ("Ɛx"). Remove it and keep only the live tag.
+            for (int i = transform.childCount - 1; i >= 0; i--)
+            {
+                var c = transform.GetChild(i);
+                if (c.name == "ValueTag") { c.gameObject.SetActive(false); Destroy(c.gameObject); }
+            }
             if (Def == null) return;
 
             var go = new GameObject("ValueTag");
