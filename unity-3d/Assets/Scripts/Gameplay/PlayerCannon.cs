@@ -341,7 +341,8 @@ namespace FishShooter.Gameplay
             bullet.SetActive(true);
             StyleShot(bullet, weapon);
 
-            int currentBet = GameManager.Instance != null ? GameManager.Instance.CurrentBet : 1;
+            // the multiplier blaster scales the shot: EffectiveBet already reflects x1/x2/x3 and was the amount spent
+            int currentBet = GameManager.Instance != null ? GameManager.Instance.EffectiveBet : 1;
             var proj = bullet.GetComponent<PlasmaProjectile>();
             proj.Fire(fireDir, currentBet * damagePerBetRatio, currentBet, fireDir.magnitude, _lockedTarget != null ? _lockedTarget.transform : null);
 

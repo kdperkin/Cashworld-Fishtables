@@ -53,6 +53,11 @@ namespace FishShooter.Gameplay
         public long Coins => coins; // same value; kept for older callers
         public string BalanceText => GalaxyRaidRules.Money(coins);
         public int CurrentBet => _bets[Mathf.Clamp(currentBetIndex, 0, _bets.Length - 1)];
+
+        /// <summary>Multiplier blaster (x1/x2/x3): a shot costs and pays this many times the bet, so the odds stay fair.</summary>
+        public static int ShotMultiplier = 1;
+        /// <summary>The bet actually spent and paid on a shot, after the multiplier blaster.</summary>
+        public int EffectiveBet => CurrentBet * Mathf.Clamp(ShotMultiplier, 1, 3);
         public int Combo => 0;
         public long TotalWon => totalCoinsWon;
         public long TotalBet => totalBet;
@@ -143,7 +148,7 @@ namespace FishShooter.Gameplay
             if (ServerMode)
             {
                 // The server takes the bet and applies every limit. Here the bet only leaves the display.
-                int sb = CurrentBet;
+                int sb = EffectiveBet;
                 if (coins < sb) return false;
                 coins -= sb;
                 totalBet += sb;
@@ -157,7 +162,7 @@ namespace FishShooter.Gameplay
                 return false;
             }
             if (BonusModes.FreePlay) return true;
-            int bet = CurrentBet;
+            int bet = EffectiveBet;
             if (coins < bet) return false;
             coins -= bet;
             totalBet += bet;
