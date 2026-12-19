@@ -16,6 +16,12 @@ namespace FishShooter.Gameplay
         private GUIStyle _box, _title, _label, _field, _button, _small;
         private int _styleHeight;
 
+        private void Awake()
+        {
+            // When the arcade page hands the game a session token, the card never shows — the server auto-signs-in.
+            _visible = string.IsNullOrEmpty(CashWorldServer.PendingToken);
+        }
+
         private void Update()
         {
             GameManager.InputBlocked = _visible;

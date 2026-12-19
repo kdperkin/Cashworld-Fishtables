@@ -19,14 +19,30 @@ namespace FishShooter.Gameplay
         /// <summary>True while a player is signed in: the server holds the balance and decides every shot.</summary>
         public static bool Online => Instance != null && Instance.IsLoggedIn;
 
+        /// <summary>Session token handed to the WebGL build by the arcade page (...index.html?token=...). Null when the game is opened directly.</summary>
+        public static string PendingToken { get; private set; }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot()
         {
             if (Instance != null) return;
+            PendingToken = ReadUrlToken();   // the arcade page passes the signed-in player's session, so the game skips its own login
             var go = new GameObject("CashWorldServer");
             DontDestroyOnLoad(go);
             go.AddComponent<CashWorldServer>();
             go.AddComponent<CashWorldLogin>();
+        }
+
+        private static string ReadUrlToken()
+        {
+            string url = Application.absoluteURL;
+            if (string.IsNullOrEmpty(url)) return null;
+            int i = url.IndexOf("token=", StringComparison.Ordinal);
+            if (i < 0) return null;
+            i += 6;
+            int j = url.IndexOf('&', i);
+            string t = j < 0 ? url.Substring(i) : url.Substring(i, j - i);
+            return UnityWebRequest.UnEscapeURL(t);
         }
 
         /// <summary>Fires with the latest wallet balance in dollars (whole points), every few seconds while signed in.
@@ -42,7 +58,40 @@ namespace FishShooter.Gameplay
         private void Start()
         {
             if (Instance == null) Instance = this;   // covers a scene copy whose Awake did not claim it
+            StartCoroutine(BootFlow());
+        }
+
+        /// <summary>
+        /// If the arcade page handed us a session token, sign in with it from the account database (balance and all) and
+        /// skip the sign-in card. If there's no token, or it's no longer valid, fall back to the manual sign-in card.
+        /// </summary>
+        private IEnumerator BootFlow()
+        {
+            if (!string.IsNullOrEmpty(PendingToken))
+            {
+                bool ok = false;
+                yield return StartCoroutine(TokenSignInRoutine(PendingToken, r => ok = r));
+                if (ok) GameManager.Instance?.UseServerBalance(Points * 100);
+                else (FindAnyObjectByType<CashWorldLogin>())?.OpenSignIn();
+            }
             StartCoroutine(BalancePoll());
+        }
+
+        /// <summary>Signs in using the session token the arcade already issued, instead of a username and password.</summary>
+        private IEnumerator TokenSignInRoutine(string token, Action<bool> done)
+        {
+            AccessToken = token;
+            using (var req = UnityWebRequest.Get(baseUrl + "/api/cashier/me"))
+            {
+                req.SetRequestHeader("Authorization", "Bearer " + token);
+                req.timeout = 10;
+                yield return req.SendWebRequest();
+                if (req.result != UnityWebRequest.Result.Success) { Logout(); done?.Invoke(false); yield break; }
+                var me = JsonUtility.FromJson<MeResponse>(req.downloadHandler.text);
+                Points = (me != null && me.balance >= 0) ? (long)me.balance : 0;
+            }
+            BalanceUpdated?.Invoke(Points);
+            done?.Invoke(true);
         }
 
         private IEnumerator BalancePoll()
