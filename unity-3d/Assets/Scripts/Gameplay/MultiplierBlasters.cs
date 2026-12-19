@@ -48,8 +48,8 @@ namespace FishShooter.Gameplay
             scaler.referenceResolution = new Vector2(1920, 1080);
             scaler.matchWidthOrHeight = 0.5f;
 
-            _left = MakeBlaster(canvasGo.transform, "x2", 2, new Vector2(0f, 0f), new Vector2(190f, 170f));
-            _right = MakeBlaster(canvasGo.transform, "x3", 3, new Vector2(1f, 0f), new Vector2(-190f, 170f));
+            _left = MakeBlaster(canvasGo.transform, "x2", 2, new Vector2(0f, 0f), new Vector2(230f, 230f));
+            _right = MakeBlaster(canvasGo.transform, "x3", 3, new Vector2(1f, 0f), new Vector2(-230f, 230f));
             Refresh();
         }
 
@@ -61,7 +61,7 @@ namespace FishShooter.Gameplay
             rt.anchorMin = rt.anchorMax = anchor;
             rt.pivot = new Vector2(0.5f, 0.5f);
             rt.anchoredPosition = pos;
-            rt.sizeDelta = new Vector2(190f, 230f);
+            rt.sizeDelta = new Vector2(300f, 360f);
 
             var body = go.GetComponent<Image>();
             body.sprite = Resources.Load<Sprite>("HUD/Cannon_Body");
@@ -74,8 +74,8 @@ namespace FishShooter.Gameplay
             brt.SetParent(rt, false);
             brt.anchorMin = brt.anchorMax = new Vector2(0.5f, 1f);
             brt.pivot = new Vector2(0.5f, 0f);
-            brt.anchoredPosition = new Vector2(0f, -40f);
-            brt.sizeDelta = new Vector2(70f, 110f);
+            brt.anchoredPosition = new Vector2(0f, -55f);
+            brt.sizeDelta = new Vector2(110f, 165f);
             var barrel = barrelGo.GetComponent<Image>();
             barrel.sprite = Resources.Load<Sprite>("HUD/Cannon_Barrel");
             barrel.preserveAspect = true;
@@ -87,11 +87,11 @@ namespace FishShooter.Gameplay
             trt.SetParent(rt, false);
             trt.anchorMin = trt.anchorMax = new Vector2(0.5f, 0.5f);
             trt.pivot = new Vector2(0.5f, 0.5f);
-            trt.anchoredPosition = new Vector2(0f, 4f);
-            trt.sizeDelta = new Vector2(160f, 80f);
+            trt.anchoredPosition = new Vector2(0f, -8f);
+            trt.sizeDelta = new Vector2(240f, 110f);
             var tmp = tGo.AddComponent<TextMeshProUGUI>();
             tmp.alignment = TextAlignmentOptions.Center;
-            tmp.fontSize = 44f;
+            tmp.fontSize = 62f;
             tmp.raycastTarget = false;
             CasinoText.Apply(tmp, label, CasinoText.Style.Win, new Color(1f, 0.9f, 0.35f));
 
