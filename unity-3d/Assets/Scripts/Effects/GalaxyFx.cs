@@ -108,6 +108,30 @@ namespace FishShooter.Gameplay
             go.AddComponent<FxFlash>().Init(radius, duration);
         }
 
+        /// <summary>A small target reticle (ring) at a tapped point. Faces the camera, fades out quickly.</summary>
+        public static void TapTarget(Vector3 pos, Color color, float radius = 0.7f, float duration = 0.35f)
+        {
+            var go = new GameObject("FX_TapTarget");
+            go.transform.position = pos;
+            var cam = Camera.main;
+            if (cam != null) go.transform.rotation = cam.transform.rotation;
+            var lr = go.AddComponent<LineRenderer>();
+            lr.useWorldSpace = false;
+            lr.loop = true;
+            lr.sharedMaterial = LineMaterial(color);
+            lr.numCapVertices = 2;
+            lr.startWidth = lr.endWidth = 0.07f;
+            lr.startColor = lr.endColor = color;
+            const int seg = 28;
+            lr.positionCount = seg;
+            for (int i = 0; i < seg; i++)
+            {
+                float a = i / (float)seg * Mathf.PI * 2f;
+                lr.SetPosition(i, new Vector3(Mathf.Cos(a) * radius, Mathf.Sin(a) * radius, 0f));
+            }
+            go.AddComponent<FxFade>().Init(duration, lr);
+        }
+
         public static void Bolt(Vector3 a, Vector3 b, Color color, float width = 0.25f, float duration = 0.35f, int segments = 10, float jitter = 0.9f)
         {
             var go = new GameObject("FX_Bolt");

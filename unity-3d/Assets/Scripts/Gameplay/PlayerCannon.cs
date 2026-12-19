@@ -116,6 +116,26 @@ namespace FishShooter.Gameplay
             _projectilePrefab.AddComponent<PlasmaProjectile>();
             _projectilePrefab.transform.localScale = Vector3.one;
             CasinoFx.AttachLaser(_projectilePrefab, 6f);
+
+            // A bright plasma fireball + comet trail, so the shot is clearly visible (the thin laser bolt alone was easy to miss).
+            var ball = new GameObject("Fireball");
+            ball.transform.SetParent(_projectilePrefab.transform, false);
+            ball.transform.localScale = Vector3.one * 0.5f;
+            ball.AddComponent<MeshFilter>().sharedMesh = GalaxyFx.SphereMesh;
+            var ballR = ball.AddComponent<MeshRenderer>();
+            ballR.sharedMaterial = GalaxyFx.GlowMaterial(new Color(0.55f, 0.95f, 1f), 5.5f);
+            ballR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            var trail = _projectilePrefab.AddComponent<TrailRenderer>();
+            trail.time = 0.16f;
+            trail.startWidth = 0.34f; trail.endWidth = 0.02f;
+            trail.numCapVertices = 4;
+            trail.minVertexDistance = 0.05f;
+            trail.sharedMaterial = GalaxyFx.LineMaterial(new Color(0.5f, 0.95f, 1f));
+            trail.startColor = new Color(0.8f, 1f, 1f, 0.9f);
+            trail.endColor = new Color(0.3f, 0.85f, 1f, 0f);
+            trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
             _projectilePrefab.transform.parent = transform;
         }
 
@@ -157,12 +177,15 @@ namespace FishShooter.Gameplay
             _hasAim = true;
             SnapBarrel(point);
 
+            // A small target reticle where they tapped (replaces the big screen pop-up).
+            GalaxyFx.TapTarget(point, new Color(0.4f, 0.95f, 1f));
+
             // Only the TARGET LOCK blaster locks on. Every other blaster just fires at the tap.
             if (weapon == Weapon.LockOn)
             {
                 var prevLock = _lockedTarget;
                 _lockedTarget = tapped;
-                if (tapped != null && tapped != prevLock) WinBanner.Show("Target_Lock", 1.2f);
+                if (tapped != null && tapped != prevLock) WinBanner.Show("Target_Lock", 0.8f, 0.4f, 0.55f);  // small + see-through, not a full-screen pop-up
             }
             else _lockedTarget = null;
 

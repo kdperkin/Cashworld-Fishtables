@@ -182,6 +182,14 @@ namespace FishShooter.Gameplay
             if (_flashCoroutine != null) StopCoroutine(_flashCoroutine);
             _flashCoroutine = StartCoroutine(HitFlashRoutine());
 
+            // A spark on every hit so each shot that lands is felt. Bosses flash hard and burst, and shake the view.
+            CasinoFx.HitSpark(transform.position);
+            if (IsBoss)
+            {
+                GalaxyFx.Flash(transform.position, Mathf.Max(0.8f, Radius * 0.7f), new Color(1f, 0.35f, 0.2f), 0.22f);
+                GalaxyFx.Shake(0.4f, 0.1f);
+            }
+
             bool caught = Def != null
                 ? GalaxyRaidRules.RollCapture(Def, Variant, sharedHits, bet)
                 : UnityEngine.Random.value < GalaxyRaidRules.Rtp / (Mathf.Max(1, baseRewardMultiplier) * Mathf.Max(1, sharedHits));
@@ -277,6 +285,18 @@ namespace FishShooter.Gameplay
 
         private IEnumerator HitFlashRoutine()
         {
+            if (IsBoss)
+            {
+                // bosses flash hard, twice, on every hit so each one is obvious
+                for (int i = 0; i < 2; i++)
+                {
+                    SetEmissionColor(new Color(1f, 0.8f, 0.8f) * 5f);
+                    yield return new WaitForSeconds(0.05f);
+                    SetEmissionColor(Color.clear);
+                    yield return new WaitForSeconds(0.04f);
+                }
+                yield break;
+            }
             SetEmissionColor(Color.white * 3f);
             yield return new WaitForSeconds(0.08f);
             SetEmissionColor(Color.clear);

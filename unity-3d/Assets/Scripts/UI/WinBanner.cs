@@ -26,10 +26,10 @@ public static class WinBanner
         Show(TierArt[tier], tier >= Mega ? 2.8f : 2.2f);
     }
 
-    public static void Show(string art, float duration = 2f)
+    public static void Show(string art, float duration = 2f, float sizeMul = 1f, float maxAlpha = 1f)
     {
         if (string.IsNullOrEmpty(art)) return;
-        Host.Get().Play(art, duration);
+        Host.Get().Play(art, duration, sizeMul, maxAlpha);
     }
 
     class Host : MonoBehaviour
@@ -82,16 +82,16 @@ public static class WinBanner
             return s;
         }
 
-        public void Play(string art, float duration)
+        public void Play(string art, float duration, float sizeMul = 1f, float maxAlpha = 1f)
         {
             var sprite = Load(art);
             if (sprite == null) return;
             if (_run != null) StopCoroutine(_run);
-            _run = StartCoroutine(Run(sprite, duration));
+            _run = StartCoroutine(Run(sprite, duration, sizeMul, maxAlpha));
         }
 
         // Slams in from big, settles with a small bounce, holds, then fades out.
-        IEnumerator Run(Sprite sprite, float duration)
+        IEnumerator Run(Sprite sprite, float duration, float sizeMul = 1f, float maxAlpha = 1f)
         {
             _image.sprite = sprite;
             _image.enabled = true;
@@ -112,8 +112,8 @@ public static class WinBanner
                     scale = Mathf.Lerp(0.92f, 1f, Mathf.Sin(k * Mathf.PI * 0.5f));
                 }
                 float alpha = t > duration - fade ? Mathf.Clamp01((duration - t) / fade) : 1f;
-                _rect.localScale = Vector3.one * scale;
-                _image.color = new Color(1f, 1f, 1f, alpha);
+                _rect.localScale = Vector3.one * scale * sizeMul;
+                _image.color = new Color(1f, 1f, 1f, alpha * maxAlpha);
                 t += Time.unscaledDeltaTime;
                 yield return null;
             }
