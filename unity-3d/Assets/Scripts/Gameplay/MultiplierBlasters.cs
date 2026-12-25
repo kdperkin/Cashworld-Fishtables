@@ -42,7 +42,7 @@ namespace FishShooter.Gameplay
             DontDestroyOnLoad(canvasGo);
             var canvas = canvasGo.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 800;
+            canvas.sortingOrder = 20;   // below the gold/blue HUD panel (40) and pop-ups (50) so it never covers them
             var scaler = canvasGo.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
