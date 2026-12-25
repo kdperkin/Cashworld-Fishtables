@@ -48,8 +48,10 @@ namespace FishShooter.Gameplay
             scaler.referenceResolution = new Vector2(1920, 1080);
             scaler.matchWidthOrHeight = 0.5f;
 
-            _left = MakeBlaster(canvasGo.transform, "x2", 2, new Vector2(0f, 0f), new Vector2(230f, 230f));
-            _right = MakeBlaster(canvasGo.transform, "x3", 3, new Vector2(1f, 0f), new Vector2(-230f, 230f));
+            // Anchored to the bottom-centre and flanking the middle cannon, so they sit fully on-screen
+            // in the open gaps (not jammed into the corners where they clipped).
+            _left = MakeBlaster(canvasGo.transform, "x2", 2, new Vector2(0.5f, 0f), new Vector2(-480f, 40f));
+            _right = MakeBlaster(canvasGo.transform, "x3", 3, new Vector2(0.5f, 0f), new Vector2(480f, 40f));
             Refresh();
         }
 
@@ -59,7 +61,7 @@ namespace FishShooter.Gameplay
             var rt = go.GetComponent<RectTransform>();
             rt.SetParent(parent, false);
             rt.anchorMin = rt.anchorMax = anchor;
-            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0f);   // anchor by the base so the whole blaster sits above the screen edge
             rt.anchoredPosition = pos;
             rt.sizeDelta = new Vector2(300f, 360f);
 
