@@ -35,21 +35,54 @@ namespace FishShooter.Gameplay
         private float _wordUntil;
         private bool _shownFire;   // true while the blasters are showing
         private Sprite _idleSprite; // the blaster as it sits at rest, shown whenever not firing
+        private bool _endCopies;    // true when the corner copies of the middle blaster are used
 
         private void Awake()
         {
             Instance = this;
+            BuildWord();
+            // Preferred: copy the middle SPACE BLASTER and place one copy at each bottom corner.
+            var center = GameObject.Find("SpaceBlaster");
+            var centerImg = center != null ? center.GetComponentInChildren<Image>(true) : null;
+            if (centerImg != null)
+            {
+                BuildEndCopies(centerImg);
+                return;
+            }
             if (_left != null) _idleSprite = _left.sprite;
             if (_right != null && _idleSprite == null) _idleSprite = _right.sprite;
             if (_left != null) BuildSide(_left, _leftAll, -1f);
             if (_right != null) BuildSide(_right, _rightAll, 1f);
-            BuildWord();
             SetVisible(true, null);
         }
 
         private void OnDestroy()
         {
             if (Instance == this) Instance = null;
+        }
+
+        /// <summary>Copies the middle blaster and places one copy at each bottom corner of the screen.</summary>
+        private void BuildEndCopies(Image center)
+        {
+            _endCopies = true;
+            // hide the small mid-screen blasters so only the corner copies show
+            if (_left != null) _left.gameObject.SetActive(false);
+            if (_right != null) _right.gameObject.SetActive(false);
+            var src = center.rectTransform;
+            Vector2 size = src.rect.size;
+            for (int side = 0; side < 2; side++)
+            {
+                var copy = Instantiate(center.gameObject, center.transform.parent);
+                copy.name = side == 0 ? "BlasterCornerLeft" : "BlasterCornerRight";
+                copy.SetActive(true);
+                var rt = copy.GetComponent<RectTransform>();
+                float ax = side == 0 ? 0f : 1f;
+                rt.anchorMin = rt.anchorMax = new Vector2(ax, 0f);
+                rt.pivot = new Vector2(ax, 0f);
+                rt.anchoredPosition = Vector2.zero;
+                rt.sizeDelta = size;
+                rt.localScale = src.localScale;
+            }
         }
 
         /// <summary>Copies the original blaster outward so each side shows three.</summary>
@@ -109,6 +142,12 @@ namespace FishShooter.Gameplay
 
         private void Update()
         {
+            if (_endCopies)
+            {
+                if (_coinsImage != null) _coinsImage.enabled = Time.time < _celebrateUntil;
+                if (_word != null && Time.time >= _wordUntil && _word.gameObject.activeSelf) _word.gameObject.SetActive(false);
+                return;
+            }
             bool celebrating = Time.time < _celebrateUntil;
             bool firing = Time.time < _fireUntil;
             if (celebrating || firing) SetVisible(true, celebrating ? _orangeFire : _blueFire);
