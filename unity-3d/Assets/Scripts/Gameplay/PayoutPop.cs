@@ -42,7 +42,6 @@ namespace FishShooter.Gameplay
             go.GetComponent<PayoutPopFx>().Init();
         }
 
-        private static long 
     }
 
     /// <summary>Moves a payout up, grows it briefly, fades it and removes it.</summary>
