@@ -1,43 +1,89 @@
+using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace FishShooter.Gameplay
 {
     /// <summary>
-    /// Two side cannons at the bottom corners of the screen. Purely cosmetic: they show the idle cannon,
-    /// flash the blue beam on each shot, and celebrate with fire and coins on a big win.
-    /// Outcomes are decided by the game, never by these blasters.
+    /// Side cannons at the bottom corners of the screen, three per side. Purely cosmetic:
+    /// they stay hidden when idle, flash the blue beam on each shot, and on a big win show a word
+    /// (never a full-screen picture). Outcomes are decided by the game, never by these blasters.
     /// </summary>
     public class SideBlasters : MonoBehaviour
     {
         [SerializeField] private Image _left;
         [SerializeField] private Image _right;
-        [SerializeField] private Sprite _idle;
         [SerializeField] private Sprite _blueFire;
         [SerializeField] private Sprite _orangeFire;
         [SerializeField] private Image _coinsImage;   // overlay shown during a big-win celebration
-        [SerializeField] private Image _burstImage;   // big-win burst shown in the middle of the screen
-        [SerializeField] private Sprite[] _bursts;    // burst variations, picked at random
-        [SerializeField] private float _burstSeconds = 0.9f;
+        [SerializeField] private Image _burstImage;   // no longer shown; kept so existing scene links still work
         [SerializeField] private float _flashSeconds = 0.12f;
         [SerializeField] private float _celebrateSeconds = 1.5f;
+        [Tooltip("Extra blasters added to each side, next to the original one.")]
+        [SerializeField] private int _extraPerSide = 2;
+        [Tooltip("Words shown on a big win. One is picked at random.")]
+        [SerializeField] private string[] _words = { "BIG WIN!", "MEGA WIN!", "SUPER WIN!" };
 
         public static SideBlasters Instance { get; private set; }
 
+        private readonly List<Image> _leftAll = new List<Image>();
+        private readonly List<Image> _rightAll = new List<Image>();
+        private TextMeshProUGUI _word;
         private float _fireUntil;
         private float _celebrateUntil;
-        private float _burstUntil;
-        private Sprite _shown;
+        private float _wordUntil;
+        private bool _shownFire;   // true while the blasters are showing
 
         private void Awake()
         {
             Instance = this;
-            Show(_idle);
+            if (_left != null) BuildSide(_left, _leftAll, -1f);
+            if (_right != null) BuildSide(_right, _rightAll, 1f);
+            BuildWord();
+            SetVisible(false, null);
         }
 
         private void OnDestroy()
         {
             if (Instance == this) Instance = null;
+        }
+
+        /// <summary>Copies the original blaster outward so each side shows three.</summary>
+        private void BuildSide(Image original, List<Image> all, float direction)
+        {
+            all.Add(original);
+            var rt = original.rectTransform;
+            float step = rt.rect.width * 1.05f;
+            for (int i = 1; i <= _extraPerSide; i++)
+            {
+                var copy = Instantiate(original, original.transform.parent);
+                copy.name = original.name + "_Extra" + i;
+                copy.gameObject.SetActive(true);
+                copy.rectTransform.anchoredPosition = rt.anchoredPosition + new Vector2(step * direction * i, 0f);
+                all.Add(copy);
+            }
+        }
+
+        private void BuildWord()
+        {
+            if (_burstImage == null) return;
+            _burstImage.enabled = false;
+            var go = new GameObject("BigWinWord", typeof(RectTransform), typeof(TextMeshProUGUI));
+            go.transform.SetParent(_burstImage.transform.parent, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = new Vector2(0f, 120f);
+            rt.sizeDelta = new Vector2(900f, 200f);
+            _word = go.GetComponent<TextMeshProUGUI>();
+            _word.alignment = TextAlignmentOptions.Center;
+            _word.fontSize = 120f;
+            _word.fontStyle = FontStyles.Bold;
+            _word.color = new Color(1f, 0.85f, 0.3f);
+            _word.outlineWidth = 0.25f;
+            _word.outlineColor = new Color32(40, 10, 60, 255);
+            _word.raycastTarget = false;
+            go.SetActive(false);
         }
 
         /// <summary>Called on every shot. Flashes the blue beam briefly.</summary>
@@ -46,35 +92,40 @@ namespace FishShooter.Gameplay
             _fireUntil = Time.time + _flashSeconds;
         }
 
-        /// <summary>Called on a big win. Plays orange fire with coins for a moment.</summary>
+        /// <summary>Called on a big win. Plays orange fire with coins and shows a word for a moment.</summary>
         public void Celebrate()
         {
             _celebrateUntil = Time.time + _celebrateSeconds;
-            if (_burstImage != null && _bursts != null && _bursts.Length > 0)
+            if (_word != null && _words != null && _words.Length > 0)
             {
-                _burstImage.sprite = _bursts[Random.Range(0, _bursts.Length)];
-                _burstImage.enabled = true;
-                _burstUntil = Time.time + _burstSeconds;
+                _word.text = _words[Random.Range(0, _words.Length)];
+                _word.gameObject.SetActive(true);
+                _wordUntil = Time.time + _celebrateSeconds;
             }
         }
 
         private void Update()
         {
             bool celebrating = Time.time < _celebrateUntil;
-            Sprite next = celebrating ? _orangeFire
-                        : Time.time < _fireUntil ? _blueFire
-                        : _idle;
-            Show(next);
+            bool firing = Time.time < _fireUntil;
+            SetVisible(celebrating || firing, celebrating ? _orangeFire : _blueFire);
             if (_coinsImage != null) _coinsImage.enabled = celebrating;
-            if (_burstImage != null && Time.time >= _burstUntil) _burstImage.enabled = false;
+            if (_word != null && Time.time >= _wordUntil && _word.gameObject.activeSelf) _word.gameObject.SetActive(false);
         }
 
-        private void Show(Sprite s)
+        /// <summary>Shows or hides every blaster. Hidden while idle, so no idle cannon picture sits on screen.</summary>
+        private void SetVisible(bool visible, Sprite fire)
         {
-            if (s == null || s == _shown) return;
-            _shown = s;
-            if (_left != null) _left.sprite = s;
-            if (_right != null) _right.sprite = s;
+            _shownFire = visible;
+            foreach (var img in _leftAll) Apply(img, visible, fire);
+            foreach (var img in _rightAll) Apply(img, visible, fire);
+        }
+
+        private static void Apply(Image img, bool visible, Sprite fire)
+        {
+            if (img == null) return;
+            img.enabled = visible;
+            if (visible && fire != null) img.sprite = fire;
         }
     }
 }

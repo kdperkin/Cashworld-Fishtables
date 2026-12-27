@@ -184,6 +184,8 @@ namespace FishShooter.Gameplay
 
             // A spark on every hit so each shot that lands is felt. Bosses flash hard and burst, and shake the view.
             CasinoFx.HitSpark(transform.position);
+            // every hit gets a clear flash so the impact is visible on any character, not just bosses
+            GalaxyFx.Flash(transform.position, Mathf.Max(1.2f, Radius * 0.9f), new Color(1f, 0.85f, 0.4f), 0.3f);
             if (IsBoss)
             {
                 GalaxyFx.Flash(transform.position, Mathf.Max(0.8f, Radius * 0.7f), new Color(1f, 0.35f, 0.2f), 0.22f);

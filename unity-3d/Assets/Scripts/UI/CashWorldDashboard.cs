@@ -28,7 +28,7 @@ namespace FishShooter.UI
         private Image[] _cells;
         private int _charge;
         private const int Cells = 12;
-        private const int TapsPerCell = 2;
+        private const int TapsPerCell = 6;   // was 2: the blaster now fills about three times slower
         private int _tapsToCell;
         private GameObject _settings, _pausePanel, _picker;
         private bool _choosing;
