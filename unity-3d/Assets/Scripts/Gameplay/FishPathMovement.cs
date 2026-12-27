@@ -116,6 +116,9 @@ namespace FishShooter.Gameplay
                 float burst = Mathf.Max(0f, Mathf.PerlinNoise(t * 1.3f + _seedA, _seedB) - 0.55f) * 4f;
                 rhythm *= 1f + Wander * burst;
             }
+            // Freeze (flag on only): fish swim at a fraction of their speed while it is active.
+            if (GalaxyRaidFeatures.FishingGrounds && GameManager.Instance != null)
+                rhythm *= GameManager.Instance.Skills.FishSpeedScale(t);
             float dist = speed * Mathf.Max(0.2f, rhythm) * dt;
 
             // ---- attack lunge: stop on the path, charge the screen, then pull back ----
