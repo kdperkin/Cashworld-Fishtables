@@ -46,9 +46,19 @@ namespace FishShooter.Gameplay
             var centerImg = center != null ? center.GetComponentInChildren<Image>(true) : null;
             if (centerImg != null)
             {
+                Debug.Log("[SideBlasters] copying middle blaster (UI Image) to both corners.");
                 BuildEndCopies(centerImg);
                 return;
             }
+            var centerSr = center != null ? center.GetComponentInChildren<SpriteRenderer>(true) : null;
+            var canvas = GetComponentInParent<Canvas>();
+            if (centerSr != null && centerSr.sprite != null && canvas != null)
+            {
+                Debug.Log("[SideBlasters] middle blaster is a sprite; making UI copies at both corners.");
+                BuildSpriteCorners(centerSr.sprite, canvas.transform);
+                return;
+            }
+            Debug.LogWarning("[SideBlasters] SpaceBlaster not found as UI or sprite; using the small side blasters.");
             if (_left != null) _idleSprite = _left.sprite;
             if (_right != null && _idleSprite == null) _idleSprite = _right.sprite;
             if (_left != null) BuildSide(_left, _leftAll, -1f);
@@ -59,6 +69,29 @@ namespace FishShooter.Gameplay
         private void OnDestroy()
         {
             if (Instance == this) Instance = null;
+        }
+
+        /// <summary>Makes two UI copies of the middle blaster's sprite, one at each bottom corner.</summary>
+        private void BuildSpriteCorners(Sprite sprite, Transform canvasRoot)
+        {
+            _endCopies = true;
+            if (_left != null) _left.gameObject.SetActive(false);
+            if (_right != null) _right.gameObject.SetActive(false);
+            for (int side = 0; side < 2; side++)
+            {
+                var go = new GameObject(side == 0 ? "BlasterCornerLeft" : "BlasterCornerRight", typeof(RectTransform), typeof(Image));
+                go.transform.SetParent(canvasRoot, false);
+                var img = go.GetComponent<Image>();
+                img.sprite = sprite;
+                img.preserveAspect = true;
+                img.raycastTarget = false;
+                var rt = (RectTransform)go.transform;
+                float ax = side == 0 ? 0f : 1f;
+                rt.anchorMin = rt.anchorMax = new Vector2(ax, 0f);
+                rt.pivot = new Vector2(ax, 0f);
+                rt.anchoredPosition = Vector2.zero;
+                rt.sizeDelta = new Vector2(360f, 260f);
+            }
         }
 
         /// <summary>Copies the middle blaster and places one copy at each bottom corner of the screen.</summary>
