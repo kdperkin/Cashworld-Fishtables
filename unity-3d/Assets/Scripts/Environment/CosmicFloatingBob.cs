@@ -41,5 +41,12 @@ namespace FishShooter.Environment
             transform.rotation = _startRotation * Quaternion.Euler(pitch, yaw, roll);
         }
 
+        public void SetParameters(float bSpeed, float bHeight, float rSpeed, float rAngle)
+        {
+            bobSpeed = bSpeed;
+            bobHeight = bHeight;
+            rotationSpeed = rSpeed;
+            rollAngle = rAngle;
+        }
     }
 }

@@ -190,6 +190,14 @@ namespace FishShooter.EditorTools
             d.haze = haze; d.hazeColor = th.mid;
         }
 
+        static Material DecorMaterial()
+        {
+            string path = Folder + "/DecorSprite.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null) { m = new Material(Shader.Find("Sprites/Default")); AssetDatabase.CreateAsset(m, path); }
+            return m;
+        }
+
         static Material Mat(string file, string shader)
         {
             string path = Folder + "/" + file;

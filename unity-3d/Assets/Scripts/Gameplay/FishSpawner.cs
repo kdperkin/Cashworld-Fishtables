@@ -557,5 +557,6 @@ namespace FishShooter.Gameplay
         /// <summary>Legacy setter used by the old scene builder.</summary>
         public void SetConfigs(List<FishSpawnConfig> configs) { fishConfigs = configs; }
 
+        public void SpawnRandomFish() => SpawnOne(false);
     }
 }

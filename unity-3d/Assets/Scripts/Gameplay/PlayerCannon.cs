@@ -399,6 +399,9 @@ namespace FishShooter.Gameplay
             WinBanner.Show(banner, 1.6f);
         }
 
+        /// <summary>Older name used by the HUD's AUTO button.</summary>
+        public void ToggleAutoFire() => CycleWeapon();
+
         /// <summary>Aim at a point and fire if the cannon is ready. Used by the demo autopilot.</summary>
         public void AutoShootAt(Vector3 point, FishCreature target)
         {

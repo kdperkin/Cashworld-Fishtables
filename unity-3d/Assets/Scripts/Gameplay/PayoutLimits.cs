@@ -188,6 +188,17 @@ namespace FishShooter.Gameplay
             PlayerPrefs.Save();
         }
 
+        /// <summary>Clears all saved and in-memory totals. For local testing only. Not used in the live game.</summary>
+        public static void ResetLocalTestState()
+        {
+            foreach (var k in new[] { "PL_day", "PL_won", "PL_bet", "HS_day", "HS_dayPaid", "HS_dayTaken", "HS_week", "HS_weekPaid", "HS_weekTaken" }) PlayerPrefs.DeleteKey(k);
+            PlayerPrefs.Save();
+            _loaded = false;
+            _playerDay = _houseDay = _houseWeek = "";
+            _playerDayWon = _houseDayPaid = _houseWeekPaid = 0;
+            _playerDayBet = _houseDayTaken = _houseWeekTaken = 0;
+        }
+
         // ---------- Public state ----------
 
         /// <summary>Winnings the player has today (cents).</summary>
@@ -305,6 +316,14 @@ namespace FishShooter.Gameplay
             long dayRoom = Math.Max(0, DailyBudgetCents() - _houseDayPaid);
             long weekRoom = Math.Max(0, WeeklyBudgetCents(NowEastern) - _houseWeekPaid);
             return Math.Min(amount, Math.Min(playerRoom, Math.Min(dayRoom, weekRoom)));
+        }
+
+        /// <summary>House payout room left today and this week, in cents. Player caps are not included.</summary>
+        public static long HouseRoomCents()
+        {
+            Load(); RollPeriods();
+            var now = NowEastern;
+            return Math.Max(0, Math.Min(DailyBudgetCents() - _houseDayPaid, WeeklyBudgetCents(now) - _houseWeekPaid));
         }
 
         /// <summary>Records a payout that was made. Call with the amount actually paid.</summary>

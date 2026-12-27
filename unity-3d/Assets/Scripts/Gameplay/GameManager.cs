@@ -317,6 +317,9 @@ namespace FishShooter.Gameplay
             CreditNow(release);
         }
 
+        /// <summary>Older name for AddWinnings.</summary>
+        public void RegisterFishCatch(FishCreature fish, long rewardValue) => AddWinnings(rewardValue, fish);
+
         // POWER button: switch bet (wraps around like the cabinet)
         public void IncreaseBet()
         {
