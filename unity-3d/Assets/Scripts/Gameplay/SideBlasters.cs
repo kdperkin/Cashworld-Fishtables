@@ -34,14 +34,17 @@ namespace FishShooter.Gameplay
         private float _celebrateUntil;
         private float _wordUntil;
         private bool _shownFire;   // true while the blasters are showing
+        private Sprite _idleSprite; // the blaster as it sits at rest, shown whenever not firing
 
         private void Awake()
         {
             Instance = this;
+            if (_left != null) _idleSprite = _left.sprite;
+            if (_right != null && _idleSprite == null) _idleSprite = _right.sprite;
             if (_left != null) BuildSide(_left, _leftAll, -1f);
             if (_right != null) BuildSide(_right, _rightAll, 1f);
             BuildWord();
-            SetVisible(false, null);
+            SetVisible(true, null);
         }
 
         private void OnDestroy()
@@ -108,12 +111,13 @@ namespace FishShooter.Gameplay
         {
             bool celebrating = Time.time < _celebrateUntil;
             bool firing = Time.time < _fireUntil;
-            SetVisible(celebrating || firing, celebrating ? _orangeFire : _blueFire);
+            if (celebrating || firing) SetVisible(true, celebrating ? _orangeFire : _blueFire);
+            else SetVisible(true, _idleSprite);
             if (_coinsImage != null) _coinsImage.enabled = celebrating;
             if (_word != null && Time.time >= _wordUntil && _word.gameObject.activeSelf) _word.gameObject.SetActive(false);
         }
 
-        /// <summary>Shows or hides every blaster. Hidden while idle, so no idle cannon picture sits on screen.</summary>
+        /// <summary>Shows every blaster, with the fire or idle picture.</summary>
         private void SetVisible(bool visible, Sprite fire)
         {
             _shownFire = visible;
