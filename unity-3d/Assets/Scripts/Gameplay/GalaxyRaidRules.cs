@@ -88,47 +88,6 @@ namespace FishShooter.Gameplay
         public static readonly int[] BaseMultipliers = { 2, 2, 3 };
         public static int RollBaseMultiplier() => BaseMultipliers[Random.Range(0, BaseMultipliers.Length)];
 
-        /// <summary>Average points a character is worth, including its feature, used to set its catch chance.</summary>
-        public static float ExpectedPoints(CharacterDef d, FishVariant v)
-        {
-            if (d == null) return 10f;
-            float baseEv;
-            switch (d.Special)
-            {
-                case SpecialKind.SupernovaBomb:   baseEv = 60f; break;
-                case SpecialKind.LaserBeam:       baseEv = 70f; break;
-                case SpecialKind.BreakingDrill:   baseEv = 70f; break;
-                case SpecialKind.JackpotRoulette: baseEv = RouletteEv(); break;
-                case SpecialKind.ThunderDragon:   baseEv = 300f; break;
-                default:
-                {
-                    int lo = d.MinPoints(Odds), hi = d.MaxPoints(Odds);
-                    baseEv = lo + (hi - lo) / 3f; // mean of the low-leaning roll
-                    break;
-                }
-            }
-
-            if (d.PowerUp)
-            {
-                float avgMult = 0f;
-                foreach (var m in AwakenMultipliers) avgMult += m;
-                avgMult /= AwakenMultipliers.Length;
-                baseEv *= 1f + PowerUpChance * (avgMult - 1f);
-            }
-
-            if (!d.IsSpecial)
-            {
-                float avgBase = 0f;
-                foreach (var m in BaseMultipliers) avgBase += m;
-                avgBase /= BaseMultipliers.Length;
-                baseEv *= 1f + BaseMultiplierChance * (avgBase - 1f);
-            }
-
-            if (v == FishVariant.Lightning) baseEv += 55f;   // chain of 4-10 small/medium catches
-            else if (v == FishVariant.Vortex) baseEv *= 3.5f;
-            return Mathf.Max(1f, baseEv);
-        }
-
         private static readonly Dictionary<(string, int, FishVariant, int), float> _capEvCache = new Dictionary<(string, int, FishVariant, int), float>();
 
         private static float SpecialBaseEv(CharacterDef d)

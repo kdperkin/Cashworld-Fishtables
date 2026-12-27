@@ -171,9 +171,6 @@ namespace FishShooter.Gameplay
 
         // ---------------- Hits ----------------
 
-        /// <summary>Kept for older callers: one net hit with no other characters in the net.</summary>
-        public void TakeDamage(float damage, int betValue) => OnNetHit(betValue, 1);
-
         /// <summary>A player's net touched this character. sharedHits = how many characters the same net touched.</summary>
         public bool OnNetHit(int bet, int sharedHits)
         {

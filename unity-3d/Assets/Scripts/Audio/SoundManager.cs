@@ -222,9 +222,6 @@ namespace FishShooter.Audio
 
         // Female announcer voice line (Assets/Resources/Audio/Announcer/CashWorld_Female_Announcer).
         // Voice lines are off: the slot-pack recordings are the only sound.
-        public void PlayAnnouncer(string clipName = "CashWorld_Female_Announcer")
-        {
-        }
 
         public void PlayCatch(bool isBoss = false)
         {
@@ -238,12 +235,6 @@ namespace FishShooter.Audio
         public void PlayCoin()
         {
             if (!PlaySlot("06_Coin_Drop", Random.Range(0.98f, 1.02f))) PlaySFX(_coinClip, Random.Range(0.98f, 1.02f));
-        }
-
-        public void PlayJackpot()
-        {
-            PlaySlot("09_Jackpot_Chime", 1f);
-            PlaySlot("08_Coin_Shower", 1f);
         }
 
         // Bet change: one arcade button press.

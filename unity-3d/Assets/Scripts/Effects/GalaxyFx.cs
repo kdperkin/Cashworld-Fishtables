@@ -96,18 +96,6 @@ namespace FishShooter.Gameplay
             CasinoFx.Burst(pos, radius, color, duration);
         }
 
-        /// <summary>The old glowing-ball flash, kept in case it is wanted somewhere.</summary>
-        public static void FlashBall(Vector3 pos, float radius, Color color, float duration = 0.5f, float emission = 4f)
-        {
-            var go = new GameObject("FX_Flash");
-            go.transform.position = pos;
-            go.AddComponent<MeshFilter>().sharedMesh = SphereMesh;
-            var r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterial = GlowMaterial(color, emission, 0.55f);
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            go.AddComponent<FxFlash>().Init(radius, duration);
-        }
-
         /// <summary>A small target reticle (ring) at a tapped point. Faces the camera, fades out quickly.</summary>
         public static void TapTarget(Vector3 pos, Color color, float radius = 0.7f, float duration = 0.35f)
         {

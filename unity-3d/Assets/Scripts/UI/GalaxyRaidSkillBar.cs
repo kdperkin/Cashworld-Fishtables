@@ -133,9 +133,11 @@ namespace FishShooter.UI
                 _skillButtons[i].interactable = ready;
                 if (_skillLabels[i] != null)
                 {
-                    _skillLabels[i].text = locked ? SkillNames[i] + "\nLOCKED"
-                        : left > 0f ? SkillNames[i] + "\n" + Mathf.CeilToInt(left) + "s"
-                        : SkillNames[i] + "\nREADY";
+                    int cost = GalaxyRaidSkills.CostMultiple(skill);
+                    string name = cost > 0 ? SkillNames[i] + " " + cost + "x" : SkillNames[i];
+                    _skillLabels[i].text = locked ? name + "\nLOCKED"
+                        : left > 0f ? name + "\n" + Mathf.CeilToInt(left) + "s"
+                        : name + "\nREADY";
                 }
             }
         }

@@ -354,7 +354,15 @@ namespace FishShooter.Gameplay
                 var ticket = new ShotTicket(currentBet);
                 proj.Ticket = ticket;
                 var boss = FishSpawner.ActiveLevelBoss;
-                CashWorldServer.Instance.Shot(currentBet / 100, ticket.ShotId, boss != null ? boss.Id : null, res =>
+                // An armed Laser or Bomb rides on this shot (server charges bet x targets). Off until ServerSkillsReady.
+                string skill = null;
+                var armed = GameManager.Instance != null ? GameManager.Instance.Skills.Armed : null;
+                if (GalaxyRaidFeatures.FishingGrounds && GalaxyRaidFeatures.ServerSkillsReady && armed.HasValue)
+                {
+                    skill = armed.Value == GalaxySkill.Laser ? "laser" : "bomb";
+                    GameManager.Instance.Skills.ConsumeArmed();
+                }
+                CashWorldServer.Instance.Shot(currentBet / 100, ticket.ShotId, boss != null ? boss.Id : null, skill, res =>
                 {
                     ticket.Apply(res);
                     GameManager.Instance?.OnServerResult(ticket);
@@ -390,9 +398,6 @@ namespace FishShooter.Gameplay
             string banner = w == Weapon.Cannon ? "Cannon_Mode" : w == Weapon.FireBlaster ? "Multiplier" : w == Weapon.LockOn ? "Target_Lock" : "Boss_Bonus";
             WinBanner.Show(banner, 1.6f);
         }
-
-        /// <summary>Older name used by the HUD's AUTO button.</summary>
-        public void ToggleAutoFire() => CycleWeapon();
 
         /// <summary>Aim at a point and fire if the cannon is ready. Used by the demo autopilot.</summary>
         public void AutoShootAt(Vector3 point, FishCreature target)
