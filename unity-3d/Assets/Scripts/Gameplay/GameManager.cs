@@ -255,6 +255,9 @@ namespace FishShooter.Gameplay
         {
             if (amount <= 0) return;
             if (ServerMode && !fromServer) return;   // only the server pays while signed in
+            // Jackpot roulette catches get the jackpot sound.
+            if (fish != null && fish.Def != null && fish.Def.Special == SpecialKind.JackpotRoulette)
+                FishShooter.Audio.SoundManager.Instance?.PlayJackpot();
             if (fromServer) _unshownWinCents = Math.Max(0, _unshownWinCents - amount);
             // Hard limit: no single payment above the per-catch cap (feature and bonus totals included)
             if (!fromServer)

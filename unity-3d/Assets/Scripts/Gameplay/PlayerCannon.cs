@@ -362,6 +362,8 @@ namespace FishShooter.Gameplay
                     skill = armed.Value == GalaxySkill.Laser ? "laser" : "bomb";
                     GameManager.Instance.Skills.ConsumeArmed();
                 }
+                // The Bomb blast shows where it lands. Radius is in world units (the spec's 150 px is the on-screen size).
+                if (skill == "bomb") GalaxyFx.FlashBall(target, 3f, new Color(1f, 0.55f, 0.15f));
                 CashWorldServer.Instance.Shot(currentBet / 100, ticket.ShotId, boss != null ? boss.Id : null, skill, res =>
                 {
                     ticket.Apply(res);

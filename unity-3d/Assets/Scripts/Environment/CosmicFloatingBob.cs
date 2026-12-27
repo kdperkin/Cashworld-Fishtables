@@ -48,5 +48,9 @@ namespace FishShooter.Environment
             rotationSpeed = rSpeed;
             rollAngle = rAngle;
         }
+
+        /// <summary>Re-applies the values set in the Inspector, from the component's right-click menu.</summary>
+        [ContextMenu("Apply Inspector Values")]
+        private void ApplyInspectorValues() => SetParameters(bobSpeed, bobHeight, rotationSpeed, rollAngle);
     }
 }

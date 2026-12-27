@@ -117,6 +117,7 @@ namespace FishShooter.Gameplay
             StartCoroutine(SpawnLoop());
             StartCoroutine(LevelBossLoop());
             StartCoroutine(AstronautLoop());
+            if (GalaxyRaidFeatures.FishingGrounds) StartCoroutine(TideLoop());
         }
 
         // ---------------- Level bosses ----------------
@@ -156,6 +157,22 @@ namespace FishShooter.Gameplay
         }
 
         /// <summary>The astronaut: on a timer, not random. Catching it fills the SPACE BLASTER charge.</summary>
+        /// <summary>Fish tide (spec): every 60 s, 12 fish arrive one every 0.5 s. Runs only with GalaxyRaidFeatures.FishingGrounds on.</summary>
+        private IEnumerator TideLoop()
+        {
+            var interval = new WaitForSeconds(60f);
+            var step = new WaitForSeconds(0.5f);
+            while (true)
+            {
+                yield return interval;
+                for (int i = 0; i < 12; i++)
+                {
+                    SpawnRandomFish();
+                    yield return step;
+                }
+            }
+        }
+
         private IEnumerator AstronautLoop()
         {
             yield return new WaitForSeconds(astronautIntervalSeconds);
