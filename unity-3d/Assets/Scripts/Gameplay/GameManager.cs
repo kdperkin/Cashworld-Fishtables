@@ -59,6 +59,23 @@ namespace FishShooter.Gameplay
         /// <summary>The bet actually spent and paid on a shot, after the multiplier blaster.</summary>
         public int EffectiveBet => CurrentBet * Mathf.Clamp(ShotMultiplier, 1, 3);
         public int Combo => 0;
+
+        /// <summary>Skill cooldowns and armed state (Freeze, Laser, Bomb). Used only when GalaxyRaidFeatures.FishingGrounds is on.</summary>
+        public GalaxyRaidSkills Skills { get; } = new GalaxyRaidSkills();
+
+        /// <summary>The fishing ground in play. Fixed to the first ground while the flag is off.</summary>
+        public FishingGround Ground { get; private set; } = GalaxyRaidGrounds.All[0];
+
+        /// <summary>Switches the ground. Ignored while GalaxyRaidFeatures.FishingGrounds is off.</summary>
+        public bool TrySetGround(string id)
+        {
+            if (!GalaxyRaidFeatures.FishingGrounds) return false;
+            var g = GalaxyRaidGrounds.Get(id);
+            if (g == null) return false;
+            Ground = g;
+            return true;
+        }
+
         public long TotalWon => totalCoinsWon;
         public long TotalBet => totalBet;
 

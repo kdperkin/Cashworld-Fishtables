@@ -53,6 +53,7 @@ namespace FishShooter.Gameplay
         public bool TryUse(GalaxySkill s, float now)
         {
             if (!IsReady(s, now)) return false;
+            if (s != GalaxySkill.Freeze && !GalaxyRaidFeatures.ServerSkillsReady) return false;
             if (s != GalaxySkill.Freeze && _armed.HasValue) return false;
 
             _readyAt[(int)s] = now + Cooldown(s);

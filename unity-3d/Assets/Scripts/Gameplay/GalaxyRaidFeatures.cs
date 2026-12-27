@@ -8,5 +8,11 @@ namespace FishShooter.Gameplay
     public static class GalaxyRaidFeatures
     {
         public static bool FishingGrounds = false;
+
+        /// <summary>
+        /// Laser and Bomb change what a shot hits and charge a bet multiple, so they stay off until the
+        /// server supports them and the owner approves. Freeze does not change hits and is not gated by this.
+        /// </summary>
+        public static bool ServerSkillsReady = false;
     }
 }
