@@ -251,6 +251,7 @@ namespace FishShooter.Gameplay
                 win = System.Math.Min(win, GalaxyRaidRules.CatchCapCents(Def));
                 if (win > 0) GameManager.Instance?.AddWinnings(win, this);
             }
+            PayoutPop.Show(transform.position, win, bet, IsBoss);
             int winTier = WinBanner.TierFor(win, bet, IsBoss);
             SoundManager.Instance?.PlayWin(winTier, IsBoss);
             if (winTier >= WinBanner.Big) WinBanner.ShowTier(winTier);
