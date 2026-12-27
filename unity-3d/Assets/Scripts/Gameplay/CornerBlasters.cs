@@ -11,8 +11,8 @@ namespace FishShooter.Gameplay
     /// </summary>
     public static class CornerBlasters
     {
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void Build()
+        /// <summary>Builds the two corner copies. Returns true if they were built.</summary>
+        public static bool BuildNow()
         {
             // find the middle blaster's picture anywhere in the scene (active or not)
             var candidates = Resources.FindObjectsOfTypeAll<Image>()
@@ -23,7 +23,7 @@ namespace FishShooter.Gameplay
             if (source == null)
             {
                 Debug.LogWarning("[CornerBlasters] no SpaceBlaster picture found in this scene.");
-                return;
+                return false;
             }
             Debug.Log("[CornerBlasters] copying '" + source.name + "' to both bottom corners.");
 
@@ -40,6 +40,7 @@ namespace FishShooter.Gameplay
             float w = h * (source.sprite.rect.width / Mathf.Max(1f, source.sprite.rect.height));
             Make(go.transform, source.sprite, "BlasterCornerLeft", 0f, w, h);
             Make(go.transform, source.sprite, "BlasterCornerRight", 1f, w, h);
+            return true;
         }
 
         private static void Make(Transform parent, Sprite sprite, string name, float anchorX, float w, float h)
