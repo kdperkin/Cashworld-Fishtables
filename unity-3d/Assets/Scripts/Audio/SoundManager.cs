@@ -155,12 +155,16 @@ namespace FishShooter.Audio
         public void PlayBossEntrance(string speciesName)
         {
             // each boss species has its own entrance roar (no slot-reel clicking)
-            PlayClip(Imported("Bosses/" + BossFileName(speciesName) + "_Entrance"), 1f, 0.8f);
+            string file = BossFileName(speciesName);
+            if (file == "Orbit_Dolphin") return;   // owner removed the Orbit Dolphin entrance sound
+            PlayClip(Imported("Bosses/" + file + "_Entrance"), 1f, 0.8f);
         }
 
         public void PlayBossAttack(string speciesName)
         {
-            PlayClip(Imported("Bosses/" + BossFileName(speciesName) + "_Attack"), 1f);
+            string file = BossFileName(speciesName);
+            if (file == "Orbit_Dolphin") return;   // owner removed the Orbit Dolphin attack sound
+            PlayClip(Imported("Bosses/" + file + "_Attack"), 1f);
         }
 
         public void PlayBossDefeat(string speciesName)
