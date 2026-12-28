@@ -157,7 +157,7 @@ namespace FishShooter.Gameplay
         {
             Variant = variant;
             if (variant != FishVariant.Normal && Application.isPlaying) VariantAura.Attach(this, variant);
-            if (Application.isPlaying) GoldAura.Attach(this);
+            if (Application.isPlaying) { GoldAura.Attach(this); FishBacking.Attach(this); }
         }
 
         /// <summary>Legacy setup used by the old scene builder.</summary>
