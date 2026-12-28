@@ -60,11 +60,18 @@ namespace FishShooter.UI
 
         private void BuildSkillRow(Transform parent)
         {
-            var row = MakeRow(parent, "SkillRow", new Vector2(0.5f, 0f), new Vector2(0, 260), 840, 150);
+            // a column down the right edge (like the reference game), clear of the middle cannon
+            var go = new GameObject("SkillColumn", typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var row = go.GetComponent<RectTransform>();
+            row.anchorMin = row.anchorMax = new Vector2(1f, 0.5f);
+            row.pivot = new Vector2(1f, 0.5f);
+            row.anchoredPosition = new Vector2(-20f, 40f);
+            row.sizeDelta = new Vector2(250f, 3 * 120f);
             for (int i = 0; i < Skills.Length; i++)
             {
                 int idx = i;
-                _skillButtons[i] = MakeButton(row, i, Skills.Length, SkillNames[i], () => Use(idx));
+                _skillButtons[i] = MakeButton(row, i, Skills.Length, SkillNames[i], () => Use(idx), vertical: true);
                 _skillLabels[i] = _skillButtons[i].GetComponentInChildren<TextMeshProUGUI>();
             }
         }
@@ -81,18 +88,35 @@ namespace FishShooter.UI
             return rt;
         }
 
-        private static Button MakeButton(RectTransform row, int index, int count, string label, UnityEngine.Events.UnityAction onClick)
+        private static Button MakeButton(RectTransform row, int index, int count, string label, UnityEngine.Events.UnityAction onClick, bool vertical = false)
         {
             var go = new GameObject(label, typeof(RectTransform), typeof(Image), typeof(Button));
             go.transform.SetParent(row, false);
             var rt = go.GetComponent<RectTransform>();
             float slot = 1f / count;
-            rt.anchorMin = new Vector2(index * slot + 0.01f, 0f);
-            rt.anchorMax = new Vector2((index + 1) * slot - 0.01f, 1f);
+            if (vertical)
+            {
+                int k = count - 1 - index;   // first button on top
+                rt.anchorMin = new Vector2(0f, k * slot + 0.04f);
+                rt.anchorMax = new Vector2(1f, (k + 1) * slot - 0.04f);
+            }
+            else
+            {
+                rt.anchorMin = new Vector2(index * slot + 0.01f, 0f);
+                rt.anchorMax = new Vector2((index + 1) * slot - 0.01f, 1f);
+            }
             rt.offsetMin = rt.offsetMax = Vector2.zero;
 
+            // gold-rimmed blue arcade button (reference style)
             var img = go.GetComponent<Image>();
-            img.color = new Color(0.12f, 0.1f, 0.2f, 0.92f);
+            img.color = new Color(1f, 0.8f, 0.35f, 0.95f);
+            var face = new GameObject("Face", typeof(RectTransform), typeof(Image));
+            face.transform.SetParent(go.transform, false);
+            var frt = face.GetComponent<RectTransform>();
+            frt.anchorMin = Vector2.zero; frt.anchorMax = Vector2.one; frt.offsetMin = new Vector2(4, 4); frt.offsetMax = new Vector2(-4, -4);
+            var fimg = face.GetComponent<Image>();
+            fimg.color = new Color(0.08f, 0.22f, 0.5f, 0.95f);
+            fimg.raycastTarget = false;
             var btn = go.GetComponent<Button>();
             btn.targetGraphic = img;
             btn.onClick.AddListener(onClick);

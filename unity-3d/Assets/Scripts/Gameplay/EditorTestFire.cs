@@ -18,6 +18,7 @@ namespace FishShooter.Gameplay
         {
             if (on && _instance == null)
             {
+                Application.runInBackground = true;   // keep the game running while the Unity window isn't in front (editor test only)
                 _instance = new GameObject("EditorTestFire").AddComponent<EditorTestFire>();
                 Debug.Log("[EditorTestFire] on (visual only, no server shots).");
             }
