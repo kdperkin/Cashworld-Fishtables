@@ -1,0 +1,48 @@
+using UnityEngine;
+
+namespace FishShooter.Gameplay
+{
+    /// <summary>
+    /// Hit and catch effects modelled on the reference video:
+    /// - every hit: a bright white-pink star flash at the contact point with short sparks shooting out,
+    ///   and the character tints pink for a moment (done in FishCreature);
+    /// - every catch: a large golden glow that blooms out from the character, a white core flash,
+    ///   and a shower of gold coins; big wins shake the view.
+    /// Cosmetic only.
+    /// </summary>
+    public static class ImpactFx
+    {
+        static readonly Color HitCore = new Color(1f, 0.92f, 1f);
+        static readonly Color HitPink = new Color(1f, 0.45f, 0.85f);
+        static readonly Color Gold = new Color(1f, 0.78f, 0.2f);
+
+        /// <summary>Star flash with sparks where a shot lands.</summary>
+        public static void Hit(Vector3 pos, float size, bool boss)
+        {
+            float r = Mathf.Clamp(size * 0.35f, 0.6f, boss ? 3f : 1.6f);
+            GalaxyFx.FlashBall(pos, r, HitCore, 0.16f, 6f);
+            GalaxyFx.FlashBall(pos, r * 1.6f, HitPink, 0.22f, 3.5f);
+            int sparks = boss ? 7 : 5;
+            float a0 = Random.Range(0f, 360f);
+            for (int i = 0; i < sparks; i++)
+            {
+                float a = (a0 + i * 360f / sparks + Random.Range(-15f, 15f)) * Mathf.Deg2Rad;
+                Vector3 dir = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
+                float len = r * Random.Range(1.4f, 2.4f);
+                GalaxyFx.Bolt(pos, pos + dir * len, HitPink, 0.09f, 0.18f, 3, r * 0.15f);
+            }
+        }
+
+        /// <summary>Golden bloom and coin shower when a character is caught. winMultiple = win / bet.</summary>
+        public static void Catch(Vector3 pos, float size, float winMultiple, bool boss)
+        {
+            float k = Mathf.Clamp01(Mathf.Log10(Mathf.Max(1f, winMultiple)) / 2.5f);   // 1x -> 0, ~300x -> 1
+            float r = Mathf.Lerp(Mathf.Max(1.5f, size * 0.6f), Mathf.Max(6f, size * 1.4f), boss ? 1f : k);
+            GalaxyFx.FlashBall(pos, r * 0.45f, Color.white, 0.25f, 7f);
+            GalaxyFx.FlashBall(pos, r, Gold, boss ? 0.9f : 0.55f, 4.5f);
+            if (k > 0.35f || boss) GalaxyFx.FlashBall(pos, r * 1.5f, new Color(1f, 0.9f, 0.5f), 0.8f, 2.5f);
+            GalaxyFx.CoinBurst(pos, Mathf.RoundToInt(Mathf.Lerp(6f, 40f, boss ? 1f : k)));
+            if (boss || k > 0.6f) GalaxyFx.Shake(boss ? 0.6f : 0.35f, 0.25f);
+        }
+    }
+}

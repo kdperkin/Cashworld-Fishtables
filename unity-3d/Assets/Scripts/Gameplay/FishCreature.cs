@@ -184,8 +184,8 @@ namespace FishShooter.Gameplay
 
             // A spark on every hit so each shot that lands is felt. Bosses flash hard and burst, and shake the view.
             CasinoFx.HitSpark(transform.position);
-            // every hit gets a clear flash so the impact is visible on any character, not just bosses
-            GalaxyFx.Flash(transform.position, Mathf.Max(1.2f, Radius * 0.9f), new Color(1f, 0.85f, 0.4f), 0.3f);
+            // star flash with sparks on every hit (reference-video style)
+            ImpactFx.Hit(VisualCenter(), VisualSize(), IsBoss);
             if (IsBoss)
             {
                 GalaxyFx.Flash(transform.position, Mathf.Max(0.8f, Radius * 0.7f), new Color(1f, 0.35f, 0.2f), 0.22f);
@@ -264,6 +264,7 @@ namespace FishShooter.Gameplay
                 FloatingText.Spawn(pos, label, Color.Lerp(RewardColor, new Color(1f, 0.85f, 0.2f), 0.6f), IsBoss ? 12f : 8f);
                 // coins and bills burst out; the bigger the win, the bigger the show
                 CasinoFx.Win(transform.position, win / (float)Mathf.Max(1, bet), IsBoss, VisualSize());
+                ImpactFx.Catch(VisualCenter(), VisualSize(), win / (float)Mathf.Max(1, bet), IsBoss);
                 if (IsBoss) RaidBanner.ShowWin(SpeciesName.ToUpper(), win, new Color(1f, 0.82f, 0.2f));
             }
             else CasinoFx.HitSpark(transform.position);
@@ -300,7 +301,10 @@ namespace FishShooter.Gameplay
                 }
                 yield break;
             }
-            SetEmissionColor(Color.white * 3f);
+            // pink tint while hit, fading back (reference-video style)
+            SetEmissionColor(new Color(1f, 0.35f, 0.75f) * 3.5f);
+            yield return new WaitForSeconds(0.07f);
+            SetEmissionColor(new Color(1f, 0.35f, 0.75f) * 1.5f);
             yield return new WaitForSeconds(0.08f);
             SetEmissionColor(Color.clear);
         }
