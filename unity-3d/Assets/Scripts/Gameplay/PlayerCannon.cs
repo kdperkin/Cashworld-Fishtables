@@ -180,8 +180,8 @@ namespace FishShooter.Gameplay
             _hasAim = true;
             SnapBarrel(point);
 
-            // A small target reticle where they tapped (replaces the big screen pop-up).
-            GalaxyFx.TapTarget(point, new Color(0.4f, 0.95f, 1f));
+            // The gold target (owner's art) where they tapped.
+            TapMarker.Show(point);
 
             // Only the TARGET LOCK blaster locks on. Every other blaster just fires at the tap.
             if (weapon == Weapon.LockOn)
