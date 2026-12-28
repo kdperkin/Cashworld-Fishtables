@@ -18,14 +18,12 @@ namespace FishShooter.Gameplay
             var candidates = Resources.FindObjectsOfTypeAll<Image>()
                 .Where(i => i != null && i.sprite != null && i.gameObject.scene.IsValid())
                 .ToList();
-            // the middle blaster: a blaster picture close to the horizontal centre of the screen, and the largest one
+            // the middle blaster: the blaster picture nearest the horizontal centre of the screen
             float cx = Screen.width * 0.5f;
-            var source = candidates.FirstOrDefault(i => i.name.Contains("SpaceBlaster"))
-                      ?? candidates
-                           .Where(i => i.name.Contains("Blaster") && !i.name.Contains("Left") && !i.name.Contains("Right"))
-                           .OrderByDescending(i => i.sprite.rect.width * i.sprite.rect.height)
-                           .FirstOrDefault()
-                      ?? candidates.Where(i => i.name.Contains("Blaster")).OrderByDescending(i => i.sprite.rect.width * i.sprite.rect.height).FirstOrDefault();
+            var source = candidates
+                .Where(i => (i.name.Contains("Blaster") || i.name.Contains("Space")) && i.sprite.rect.height >= 100f)
+                .OrderBy(i => Mathf.Abs(i.rectTransform.position.x - cx))
+                .FirstOrDefault();
             if (source == null)
             {
                 Debug.LogWarning("[CornerBlasters] no SpaceBlaster picture found in this scene.");
