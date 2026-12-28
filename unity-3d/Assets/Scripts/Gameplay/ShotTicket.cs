@@ -29,6 +29,7 @@ namespace FishShooter.Gameplay
             {
                 Failed = true;
                 Error = r != null ? r.error : "No response.";
+                if (Error != null && Error.Contains("Not enough points")) PurchasePanel.OutOfFunds();   // can't afford the bet: offer to add money
                 return;
             }
             Prize = string.IsNullOrEmpty(r.prizeId) ? null : GalaxyRaidPaytable.Get(r.prizeId);

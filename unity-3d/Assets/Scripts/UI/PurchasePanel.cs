@@ -33,6 +33,7 @@ namespace FishShooter.Gameplay
 
         private void Start()
         {
+            _instance = this;
             var canvasGo = new GameObject("PurchaseCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             DontDestroyOnLoad(canvasGo);
             var canvas = canvasGo.GetComponent<Canvas>();
@@ -68,9 +69,28 @@ namespace FishShooter.Gameplay
             _panel.gameObject.SetActive(false);
         }
 
+        private static PurchasePanel _instance;
+        private bool _autoShown;
+        private float _onlineFor;   // opened once per time the money runs out, never on a loop
+
+        /// <summary>Called when the balance can't cover a shot. Opens the panel once until money is added.</summary>
+        public static void OutOfFunds()
+        {
+            if (_instance == null || IsOpen || _instance._autoShown || !CashWorldServer.Online) return;
+            _instance._autoShown = true;
+            _instance.Open();
+            _instance._title.text = "Out of funds - add more?";
+        }
+
         private void Update()
         {
             if (_addButton != null) _addButton.SetActive(CashWorldServer.Online && !IsOpen);
+            if (!CashWorldServer.Online) { _onlineFor = 0f; return; }
+            _onlineFor += Time.unscaledDeltaTime;
+            if (_onlineFor < 4f) return;            // give the balance time to load after sign-in
+            long points = CashWorldServer.Instance.Points;
+            if (points <= 0) OutOfFunds();          // balance hit zero
+            else if (_autoShown && !IsOpen) _autoShown = false;   // money is back: it may pop up again next time
         }
 
         // ---------------- steps ----------------
