@@ -23,7 +23,6 @@ namespace FishShooter.Gameplay
         }
 
         private Image _left, _right;
-        private readonly System.Collections.Generic.Dictionary<int, Image> _barrels = new System.Collections.Generic.Dictionary<int, Image>();
         private int _active = 1;
 
         private void Start()
@@ -106,7 +105,6 @@ namespace FishShooter.Gameplay
             CasinoText.Apply(tmp, label, CasinoText.Style.Win, new Color(1f, 0.9f, 0.35f));
 
             bodyGo.GetComponent<Button>().onClick.AddListener(() => Toggle(mult));
-            _barrels[mult] = barrel;
             return body;
         }
 
