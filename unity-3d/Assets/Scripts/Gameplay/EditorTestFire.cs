@@ -35,7 +35,8 @@ namespace FishShooter.Gameplay
             _next = Time.time + 0.3f;
             var cannon = FindAnyObjectByType<PlayerCannon>();
             var list = GalaxyFx.AliveOnScreen();
-            if (cannon == null || list == null || list.Count == 0) return;
+            if (cannon == null) return;
+            if (list == null || list.Count < 4) { FishSpawner.Instance?.SpawnRandomFish(); return; }   // test targets
             var fish = list[Random.Range(0, list.Count)];
             if (fish == null || fish.IsDead) return;
             ImpactFx.Lightning(cannon.MuzzlePosition, fish.transform.position);

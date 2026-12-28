@@ -76,7 +76,7 @@ namespace FishShooter.Gameplay
             brt.anchorMin = brt.anchorMax = new Vector2(0.5f, 1f);
             brt.pivot = new Vector2(0.5f, 0f);
             brt.sizeDelta = new Vector2(272f * Scale, 214f * Scale);
-            brt.anchoredPosition = new Vector2(0f, -0.12f * bodyH);
+            brt.anchoredPosition = new Vector2(0f, -0.38f * bodyH);   // most of the barrel tucked behind the body, like the middle cannon
             var barrel = barrelGo.GetComponent<Image>();
             barrel.sprite = Resources.Load<Sprite>("HUD/Cannon_Barrel");
             barrel.raycastTarget = false;
@@ -96,7 +96,7 @@ namespace FishShooter.Gameplay
             trt.SetParent(rt, false);
             trt.anchorMin = trt.anchorMax = new Vector2(0.5f, 1f);
             trt.pivot = new Vector2(0.5f, 0f);
-            trt.anchoredPosition = new Vector2(0f, 214f * Scale - 0.12f * bodyH + 4f);
+            trt.anchoredPosition = new Vector2(0f, 214f * Scale - 0.38f * bodyH + 4f);
             trt.sizeDelta = new Vector2(200f, 70f);
             var tmp = tGo.AddComponent<TextMeshProUGUI>();
             tmp.alignment = TextAlignmentOptions.Center;
