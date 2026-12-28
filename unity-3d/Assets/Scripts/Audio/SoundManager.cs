@@ -221,9 +221,13 @@ namespace FishShooter.Audio
         }
 
         // Female announcer voice line (Assets/Resources/Audio/Announcer/CashWorld_Female_Announcer).
-        // Voice lines are off: the slot-pack recordings are the only sound.
+        // Played only for big moments (boss treasure bonus, summon card), never on ordinary hits.
+        private float _announcerNext;
         public void PlayAnnouncer(string clipName = "CashWorld_Female_Announcer")
         {
+            if (Time.unscaledTime < _announcerNext) return;
+            _announcerNext = Time.unscaledTime + 6f;   // never back-to-back
+            PlayImported("Announcer/" + clipName);
         }
 
         public void PlayCatch(bool isBoss = false)

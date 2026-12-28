@@ -157,6 +157,7 @@ namespace FishShooter.Gameplay
         {
             Variant = variant;
             if (variant != FishVariant.Normal && Application.isPlaying) VariantAura.Attach(this, variant);
+            if (Application.isPlaying) GoldAura.Attach(this);
         }
 
         /// <summary>Legacy setup used by the old scene builder.</summary>
@@ -254,7 +255,9 @@ namespace FishShooter.Gameplay
             PayoutPop.Show(transform.position, win, bet, IsBoss);
             int winTier = WinBanner.TierFor(win, bet, IsBoss);
             SoundManager.Instance?.PlayWin(winTier, IsBoss);
-            if (winTier >= WinBanner.Big) WinBanner.ShowTier(winTier);
+            if (IsBoss && win > 0) TreasureBonus.Begin(transform.position, win, bet);   // boss: the full treasure show
+            else if (winTier >= WinBanner.Big) WinBanner.ShowTier(winTier);
+            if (!IsBoss && winTier >= WinBanner.Mega) ArcadeFx.GoldScreenFlash(winTier >= WinBanner.Jackpot ? 1f : 0.6f);
 
             // Show the win
             Vector3 pos = transform.position + Vector3.up * 0.6f;

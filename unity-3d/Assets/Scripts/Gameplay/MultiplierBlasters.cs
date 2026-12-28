@@ -24,9 +24,43 @@ namespace FishShooter.Gameplay
 
         private Image _left, _right;
         private int _active = 1;
+        private static MultiplierBlasters _instance;
+        private int _nextCorner;
+
+        /// <summary>
+        /// The corner cannons join in: one of them (alternating) fires its own lightning at the same target,
+        /// with a muzzle flash and a quick recoil. Visual only; the shot is the main cannon's.
+        /// </summary>
+        public static void FireAlong(Vector3 target)
+        {
+            if (_instance == null || _instance._left == null || _instance._right == null) return;
+            var img = (_instance._nextCorner++ & 1) == 0 ? _instance._left : _instance._right;
+            var root = img.rectTransform.parent as RectTransform;
+            var barrel = root != null ? root.Find("Barrel") as RectTransform : null;
+            var tip = barrel != null ? barrel : img.rectTransform;
+            var cam = Camera.main;
+            if (cam == null) return;
+            Vector3 screen = RectTransformUtility.WorldToScreenPoint(null, tip.TransformPoint(new Vector3(0f, tip.rect.yMax, 0f)));
+            Vector3 from = GalaxyFx.ViewportToLane(screen.x / Screen.width, screen.y / Screen.height);
+            ImpactFx.Lightning(from, target);
+            _instance.StartCoroutine(_instance.Recoil(root));
+        }
+
+        private System.Collections.IEnumerator Recoil(RectTransform root)
+        {
+            if (root == null) yield break;
+            Vector2 home = root.anchoredPosition;
+            for (float t = 0; t < 0.12f; t += Time.unscaledDeltaTime)
+            {
+                root.anchoredPosition = home + Vector2.down * 14f * (1f - t / 0.12f);
+                yield return null;
+            }
+            root.anchoredPosition = home;
+        }
 
         private void Start()
         {
+            _instance = this;
             GameManager.ShotMultiplier = 1;
             Build();
         }

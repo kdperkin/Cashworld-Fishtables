@@ -118,6 +118,7 @@ namespace FishShooter.Gameplay
             StartCoroutine(LevelBossLoop());
             StartCoroutine(AstronautLoop());
             if (GalaxyRaidFeatures.FishingGrounds) StartCoroutine(TideLoop());
+            StartCoroutine(ParadeLoop());
         }
 
         // ---------------- Level bosses ----------------
@@ -575,5 +576,31 @@ namespace FishShooter.Gameplay
         public void SetConfigs(List<FishSpawnConfig> configs) { fishConfigs = configs; }
 
         public void SpawnRandomFish() => SpawnOne(false);
+
+        /// <summary>Calls one boss in (summon card). Visual spawn only; what a shot wins is decided as usual.</summary>
+        public void SpawnBoss()
+        {
+            for (int i = 0; i < 40; i++)
+            {
+                var pick = Pick();
+                if (pick.def != null && pick.def.IsBoss && !pick.def.IsLevelBoss) { Spawn(pick, Path(pick.def), true); return; }
+            }
+        }
+
+        // Big crossers: every so often a large or boss character sweeps across, so the screen always has a showpiece.
+        private IEnumerator ParadeLoop()
+        {
+            yield return new WaitForSeconds(20f);
+            while (true)
+            {
+                yield return new WaitForSeconds(Random.Range(25f, 40f));
+                if (FishCreature.Active.Count >= maxFishOnScreen + 10) continue;
+                for (int i = 0; i < 40; i++)
+                {
+                    var pick = Pick();
+                    if (pick.def != null && pick.def.Tier == CharacterTier.Large) { Spawn(pick, Path(pick.def), false); break; }
+                }
+            }
+        }
     }
 }
