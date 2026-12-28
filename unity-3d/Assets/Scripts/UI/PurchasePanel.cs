@@ -73,6 +73,11 @@ namespace FishShooter.Gameplay
         private bool _autoShown;
         private float _onlineFor;   // opened once per time the money runs out, never on a loop
 
+#if UNITY_EDITOR
+        /// <summary>Editor test only: open the panel to check its look.</summary>
+        public static void TestOpen() { if (_instance != null) _instance.Open(); }
+#endif
+
         /// <summary>Called when the balance can't cover a shot. Opens the panel once until money is added.</summary>
         public static void OutOfFunds()
         {

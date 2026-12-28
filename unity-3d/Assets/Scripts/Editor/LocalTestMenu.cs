@@ -13,5 +13,27 @@ namespace FishShooter.EditorTools
             PayoutLimits.ResetLocalTestState();
             Debug.Log("CashWorld: local test totals cleared (PlayerPrefs payout totals).");
         }
+
+        // Visual tests in Play mode only. They show effects; they never pay or touch a balance.
+        [MenuItem("CashWorld/Test/Treasure Bonus")]
+        private static void TestBonus()
+        {
+            if (!Application.isPlaying) { Debug.Log("Press Play first."); return; }
+            TreasureBonus.Begin(GalaxyFx.ViewportToLane(0.5f, 0.55f), 125000, 1000);   // shows 1,250 points, x125
+        }
+
+        [MenuItem("CashWorld/Test/Gold Flash")]
+        private static void TestFlash()
+        {
+            if (!Application.isPlaying) { Debug.Log("Press Play first."); return; }
+            ArcadeFx.GoldScreenFlash(1f);
+        }
+
+        [MenuItem("CashWorld/Test/Purchase Panel")]
+        private static void TestPurchase()
+        {
+            if (!Application.isPlaying) { Debug.Log("Press Play first."); return; }
+            PurchasePanel.TestOpen();
+        }
     }
 }
