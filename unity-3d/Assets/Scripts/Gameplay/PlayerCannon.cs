@@ -275,6 +275,7 @@ namespace FishShooter.Gameplay
         /// <param name="fromTap">true for a fresh tap: a tap during cooldown is kept briefly, not dropped.</param>
         private void TryFire(bool fromTap)
         {
+            if (PurchasePanel.IsOpen) return;   // no shooting (or auto-fire) while adding money
             if (_fireCooldown > 0f)
             {
                 if (fromTap) _bufferedShotUntil = Time.time + shotBufferSeconds;

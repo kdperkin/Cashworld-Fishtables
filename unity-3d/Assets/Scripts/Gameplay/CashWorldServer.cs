@@ -225,6 +225,45 @@ namespace FishShooter.Gameplay
             }
         }
 
+        // ---------------- Add money (cashier load requests) ----------------
+        // The player pays by Cash App / PayPal / Venmo / Apple Pay, then files a load request here.
+        // Points are added only when the owner approves it in the admin (POST /api/admin/cashier/loads/:id/complete).
+
+        [Serializable] public class LoadOption { public string key; public string name; public string handle; public bool available; }
+        [Serializable] private class LoadOptionsBody { public LoadOption[] options; }
+        [Serializable] private class LoadBody { public int amount; public string method; public string senderHandle; }
+
+        public void LoadOptions(Action<LoadOption[], string> done) => StartCoroutine(LoadOptionsRoutine(done));
+
+        private IEnumerator LoadOptionsRoutine(Action<LoadOption[], string> done)
+        {
+            if (!IsLoggedIn) { done?.Invoke(null, "Sign in to add money."); yield break; }
+            using (var req = UnityWebRequest.Get(baseUrl + "/api/cashier/load-options"))
+            {
+                req.SetRequestHeader("Authorization", "Bearer " + AccessToken);
+                req.timeout = 10;
+                yield return req.SendWebRequest();
+                if (req.result != UnityWebRequest.Result.Success) { done?.Invoke(null, ErrorText(req)); yield break; }
+                var body = JsonUtility.FromJson<LoadOptionsBody>(req.downloadHandler.text);
+                done?.Invoke(body?.options ?? new LoadOption[0], null);
+            }
+        }
+
+        /// <summary>Files a load request. done(error) gets null when the request was sent.</summary>
+        public void RequestLoad(int amount, string method, string senderHandle, Action<string> done) =>
+            StartCoroutine(RequestLoadRoutine(amount, method, senderHandle, done));
+
+        private IEnumerator RequestLoadRoutine(int amount, string method, string senderHandle, Action<string> done)
+        {
+            if (!IsLoggedIn) { done?.Invoke("Sign in to add money."); yield break; }
+            string json = JsonUtility.ToJson(new LoadBody { amount = amount, method = method, senderHandle = senderHandle });
+            using (var req = Post("/api/cashier/load", json, AccessToken))
+            {
+                yield return req.SendWebRequest();
+                done?.Invoke(req.result == UnityWebRequest.Result.Success ? null : ErrorText(req));
+            }
+        }
+
         private UnityWebRequest Post(string path, string json, string token)
         {
             var req = new UnityWebRequest(baseUrl + path, "POST");
