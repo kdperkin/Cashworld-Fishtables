@@ -57,6 +57,7 @@ namespace FishShooter.Gameplay
             }
 
             yield return new WaitForSeconds(0.4f);
+            counterRt.parent.gameObject.SetActive(false);   // the banner carries the numbers now, so the counter steps aside
             ArcadeFx.GoldScreenFlash(1f);
             ArcadeFx.BannerSlam("POSEIDON'S TREASURE", mult > 0 ? "x" + mult : "", total.ToString("N0"), 3f);
             FishShooter.Audio.SoundManager.Instance?.PlayJackpot();

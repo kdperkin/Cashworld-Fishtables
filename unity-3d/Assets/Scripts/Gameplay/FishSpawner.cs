@@ -577,6 +577,17 @@ namespace FishShooter.Gameplay
 
         public void SpawnRandomFish() => SpawnOne(false);
 
+        /// <summary>Spawns one character by id (visual; editor tests and the summon card).</summary>
+        public bool SpawnById(string id)
+        {
+            for (int i = 0; i < 400; i++)
+            {
+                var pick = Pick();
+                if (pick.def != null && pick.def.Id == id) { Spawn(pick, Path(pick.def), pick.def.IsBoss); return true; }
+            }
+            return false;
+        }
+
         /// <summary>Calls one boss in (summon card). Visual spawn only; what a shot wins is decided as usual.</summary>
         public void SpawnBoss()
         {

@@ -22,6 +22,13 @@ namespace FishShooter.EditorTools
             TreasureBonus.Begin(GalaxyFx.ViewportToLane(0.5f, 0.55f), 125000, 1000);   // shows 1,250 points, x125
         }
 
+        [MenuItem("CashWorld/Test/Spawn Poseidon")]
+        private static void TestPoseidon()
+        {
+            if (!Application.isPlaying) { Debug.Log("Press Play first."); return; }
+            Debug.Log(FishSpawner.Instance != null && FishSpawner.Instance.SpawnById("EmperorStarCrab") ? "[Test] Poseidon spawned." : "[Test] Poseidon not in the spawn list.");
+        }
+
         [MenuItem("CashWorld/Test/Gold Flash")]
         private static void TestFlash()
         {
