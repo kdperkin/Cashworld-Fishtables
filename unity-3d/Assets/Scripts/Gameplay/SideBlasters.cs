@@ -41,15 +41,11 @@ namespace FishShooter.Gameplay
         {
             Instance = this;
             BuildWord();
-            // Corner copies of the middle SPACE BLASTER (built here so it always runs with this scene).
-            if (CornerBlasters.BuildNow())
-            {
-                Debug.Log("[SideBlasters] corner copies built; hiding the small mid-screen blasters.");
-                if (_left != null) _left.gameObject.SetActive(false);
-                if (_right != null) _right.gameObject.SetActive(false);
-                _endCopies = true;
-                return;
-            }
+            // The corner cannons are the x2/x3 MultiplierBlasters now; the small mid-screen blasters stay hidden.
+            if (_left != null) _left.gameObject.SetActive(false);
+            if (_right != null) _right.gameObject.SetActive(false);
+            _endCopies = true;
+            return;
             // Preferred: copy the middle SPACE BLASTER and place one copy at each bottom corner.
             var center = GameObject.Find("SpaceBlaster");
             var centerImg = center != null ? center.GetComponentInChildren<Image>(true) : null;

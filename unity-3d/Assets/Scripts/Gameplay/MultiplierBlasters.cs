@@ -23,6 +23,7 @@ namespace FishShooter.Gameplay
         }
 
         private Image _left, _right;
+        private readonly System.Collections.Generic.Dictionary<int, Image> _barrels = new System.Collections.Generic.Dictionary<int, Image>();
         private int _active = 1;
 
         private void Start()
@@ -42,62 +43,70 @@ namespace FishShooter.Gameplay
             DontDestroyOnLoad(canvasGo);
             var canvas = canvasGo.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 20;   // below the gold/blue HUD panel (40) and pop-ups (50) so it never covers them
+            canvas.sortingOrder = 45;   // over the ends of the HUD console (40), below pop-ups (50)
             var scaler = canvasGo.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
             scaler.matchWidthOrHeight = 0.5f;
 
-            // Anchored to the bottom-centre and flanking the middle cannon, so they sit fully on-screen
-            // in the open gaps (not jammed into the corners where they clipped).
-            _left = MakeBlaster(canvasGo.transform, "x2", 2, new Vector2(0.5f, 0f), new Vector2(-480f, 40f));
-            _right = MakeBlaster(canvasGo.transform, "x3", 3, new Vector2(0.5f, 0f), new Vector2(480f, 40f));
+            // One at each bottom corner, the same size and look as the middle SPACE BLASTER.
+            _left = MakeBlaster(canvasGo.transform, "x2", 2, new Vector2(0f, 0f), new Vector2(30f, 18f));
+            _right = MakeBlaster(canvasGo.transform, "x3", 3, new Vector2(1f, 0f), new Vector2(-30f, 18f));
             Refresh();
         }
 
+        // Body 392x252 and barrel 272x214 share one scale, like CannonSkin draws the middle cannon.
+        const float BodyW = 330f;
+        static float Scale => BodyW / 392f;
+
         private Image MakeBlaster(Transform parent, string label, int mult, Vector2 anchor, Vector2 pos)
         {
-            var go = new GameObject("Blaster_" + label, typeof(RectTransform), typeof(Image), typeof(Button));
+            float bodyH = 252f * Scale;
+            var go = new GameObject("Blaster_" + label, typeof(RectTransform));
             var rt = go.GetComponent<RectTransform>();
             rt.SetParent(parent, false);
             rt.anchorMin = rt.anchorMax = anchor;
-            rt.pivot = new Vector2(0.5f, 0f);   // anchor by the base so the whole blaster sits above the screen edge
+            rt.pivot = new Vector2(anchor.x, 0f);
             rt.anchoredPosition = pos;
-            rt.sizeDelta = new Vector2(300f, 360f);
+            rt.sizeDelta = new Vector2(BodyW, bodyH);
 
-            var body = go.GetComponent<Image>();
-            body.sprite = Resources.Load<Sprite>("HUD/Cannon_Body");
-            body.preserveAspect = true;
-            body.raycastTarget = true;
-
-            // barrel pointing up out of the body
+            // barrel first so it sits behind the body, pointing straight up out of it
             var barrelGo = new GameObject("Barrel", typeof(RectTransform), typeof(Image));
             var brt = barrelGo.GetComponent<RectTransform>();
             brt.SetParent(rt, false);
             brt.anchorMin = brt.anchorMax = new Vector2(0.5f, 1f);
             brt.pivot = new Vector2(0.5f, 0f);
-            brt.anchoredPosition = new Vector2(0f, -55f);
-            brt.sizeDelta = new Vector2(110f, 165f);
+            brt.sizeDelta = new Vector2(272f * Scale, 214f * Scale);
+            brt.anchoredPosition = new Vector2(0f, -0.12f * bodyH);
             var barrel = barrelGo.GetComponent<Image>();
             barrel.sprite = Resources.Load<Sprite>("HUD/Cannon_Barrel");
-            barrel.preserveAspect = true;
             barrel.raycastTarget = false;
 
-            // multiplier label
+            var bodyGo = new GameObject("Body", typeof(RectTransform), typeof(Image), typeof(Button));
+            var bort = bodyGo.GetComponent<RectTransform>();
+            bort.SetParent(rt, false);
+            bort.anchorMin = Vector2.zero; bort.anchorMax = Vector2.one;
+            bort.offsetMin = bort.offsetMax = Vector2.zero;
+            var body = bodyGo.GetComponent<Image>();
+            body.sprite = Resources.Load<Sprite>("HUD/Cannon_Body");
+            body.raycastTarget = true;
+
+            // multiplier label above the barrel, so the CASHWORLD plate stays visible like the middle cannon
             var tGo = new GameObject("Label", typeof(RectTransform));
             var trt = tGo.GetComponent<RectTransform>();
             trt.SetParent(rt, false);
-            trt.anchorMin = trt.anchorMax = new Vector2(0.5f, 0.5f);
-            trt.pivot = new Vector2(0.5f, 0.5f);
-            trt.anchoredPosition = new Vector2(0f, -8f);
-            trt.sizeDelta = new Vector2(240f, 110f);
+            trt.anchorMin = trt.anchorMax = new Vector2(0.5f, 1f);
+            trt.pivot = new Vector2(0.5f, 0f);
+            trt.anchoredPosition = new Vector2(0f, 214f * Scale - 0.12f * bodyH + 4f);
+            trt.sizeDelta = new Vector2(200f, 70f);
             var tmp = tGo.AddComponent<TextMeshProUGUI>();
             tmp.alignment = TextAlignmentOptions.Center;
-            tmp.fontSize = 62f;
+            tmp.fontSize = 48f;
             tmp.raycastTarget = false;
             CasinoText.Apply(tmp, label, CasinoText.Style.Win, new Color(1f, 0.9f, 0.35f));
 
-            go.GetComponent<Button>().onClick.AddListener(() => Toggle(mult));
+            bodyGo.GetComponent<Button>().onClick.AddListener(() => Toggle(mult));
+            _barrels[mult] = barrel;
             return body;
         }
 
@@ -119,8 +128,15 @@ namespace FishShooter.Gameplay
         private void SetGlow(Image img, bool on)
         {
             if (img == null) return;
-            img.color = on ? Color.white : new Color(0.72f, 0.74f, 0.85f, 0.85f);
-            img.rectTransform.localScale = Vector3.one * (on ? 1.12f : 1f);
+            var c = on ? Color.white : new Color(0.72f, 0.74f, 0.85f, 1f);
+            img.color = c;
+            var root = img.rectTransform.parent as RectTransform;
+            if (root != null)
+            {
+                root.localScale = Vector3.one * (on ? 1.08f : 1f);
+                var b = root.Find("Barrel")?.GetComponent<Image>();
+                if (b != null) b.color = c;
+            }
         }
     }
 }
