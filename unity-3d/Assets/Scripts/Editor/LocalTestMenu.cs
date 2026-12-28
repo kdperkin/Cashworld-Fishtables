@@ -42,5 +42,15 @@ namespace FishShooter.EditorTools
             if (!Application.isPlaying) { Debug.Log("Press Play first."); return; }
             PurchasePanel.TestOpen();
         }
-    }
+    
+        [MenuItem("CashWorld/Test/Multiplayer Bots")]
+        private static void MultiplayerBots()
+        {
+            if (!Application.isPlaying) { Debug.Log("[Test] Press Play first."); return; }
+            var t = FishShooter.Gameplay.MultiplayerTable.Instance;
+            if (t == null) { Debug.Log("[Test] No multiplayer table in this scene."); return; }
+            t.StartBots();
+            Debug.Log("[Test] Multiplayer bots seated.");
+        }
+}
 }

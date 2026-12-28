@@ -182,6 +182,7 @@ namespace FishShooter.Gameplay
 
             // The gold target (owner's art) where they tapped.
             TapMarker.Show(point);
+            MultiplayerTable.SendTap(screenPos);   // the other players at the table see your tap
 
             // Only the TARGET LOCK blaster locks on. Every other blaster just fires at the tap.
             if (weapon == Weapon.LockOn)
