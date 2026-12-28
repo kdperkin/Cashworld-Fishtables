@@ -143,6 +143,7 @@ namespace FishShooter.Gameplay
         {
             _fireCooldown -= Time.deltaTime;
             if (_lockedTarget != null && _lockedTarget.IsDead) _lockedTarget = null;
+            if (_lockedTarget != _bubbleShown) { _bubbleShown = _lockedTarget; LockBubble.Show(_lockedTarget); }   // bubble around the locked target
 
             if (!GameManager.InputBlocked)
             {
@@ -162,6 +163,8 @@ namespace FishShooter.Gameplay
         }
 
         // ---------------- Input ----------------
+
+        private FishCreature _bubbleShown;
 
         private void HandlePress()
         {

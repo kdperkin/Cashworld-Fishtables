@@ -304,10 +304,10 @@ namespace FishShooter.Gameplay
                 }
                 yield break;
             }
-            // pink tint while hit, fading back (reference-video style)
-            SetEmissionColor(new Color(1f, 0.35f, 0.75f) * 3.5f);
+            // gold flash while hit, fading back (reference video 2)
+            SetEmissionColor(new Color(1f, 0.75f, 0.25f) * 3.5f);
             yield return new WaitForSeconds(0.07f);
-            SetEmissionColor(new Color(1f, 0.35f, 0.75f) * 1.5f);
+            SetEmissionColor(new Color(1f, 0.75f, 0.25f) * 1.5f);
             yield return new WaitForSeconds(0.08f);
             SetEmissionColor(Color.clear);
         }

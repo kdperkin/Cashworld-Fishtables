@@ -4,8 +4,8 @@ namespace FishShooter.Gameplay
 {
     /// <summary>
     /// Hit and catch effects modelled on the reference video:
-    /// - every hit: a bright white-pink star flash at the contact point with short sparks shooting out,
-    ///   and the character tints pink for a moment (done in FishCreature);
+    /// - every hit: a gold starburst with sparks and glitter (reference video 2), and the character
+    ///   flashes gold for a moment (done in FishCreature);
     /// - every catch: a large golden glow that blooms out from the character, a white core flash,
     ///   and a shower of gold coins; big wins shake the view.
     /// Cosmetic only.
@@ -30,21 +30,26 @@ namespace FishShooter.Gameplay
             GalaxyFx.FlashBall(from, 0.5f, HitCore, 0.1f, 5f);                     // muzzle flash
         }
 
-        /// <summary>Star flash with sparks where a shot lands.</summary>
+        /// <summary>
+        /// Gold starburst where a shot lands (reference video 2): a white-hot core, a gold flare,
+        /// gold sparks shooting out and a few glittering sparkles. Bosses get a bigger burst.
+        /// </summary>
         public static void Hit(Vector3 pos, float size, bool boss)
         {
             float r = Mathf.Clamp(size * 0.35f, 0.6f, boss ? 3f : 1.6f);
-            GalaxyFx.FlashBall(pos, r, HitCore, 0.16f, 6f);
-            GalaxyFx.FlashBall(pos, r * 1.6f, HitPink, 0.22f, 3.5f);
-            int sparks = boss ? 7 : 5;
+            GalaxyFx.FlashBall(pos, r * 0.8f, Color.white, 0.14f, 7f);
+            GalaxyFx.FlashBall(pos, r * 1.7f, Gold, 0.24f, 4f);
+            int sparks = boss ? 8 : 6;
             float a0 = Random.Range(0f, 360f);
             for (int i = 0; i < sparks; i++)
             {
                 float a = (a0 + i * 360f / sparks + Random.Range(-15f, 15f)) * Mathf.Deg2Rad;
                 Vector3 dir = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
-                float len = r * Random.Range(1.4f, 2.4f);
-                GalaxyFx.Bolt(pos, pos + dir * len, HitPink, 0.09f, 0.18f, 3, r * 0.15f);
+                float len = r * Random.Range(1.4f, 2.6f);
+                GalaxyFx.Bolt(pos, pos + dir * len, new Color(1f, 0.85f, 0.35f), 0.1f, 0.2f, 3, r * 0.12f);
             }
+            for (int i = 0; i < (boss ? 5 : 3); i++)   // glitter
+                GalaxyFx.FlashBall(pos + (Vector3)(Random.insideUnitCircle * r * 2f), r * 0.25f, new Color(1f, 0.95f, 0.7f), 0.3f, 6f);
         }
 
         /// <summary>Golden bloom and coin shower when a character is caught. winMultiple = win / bet.</summary>
