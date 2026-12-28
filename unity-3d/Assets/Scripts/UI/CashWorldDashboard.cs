@@ -209,9 +209,18 @@ namespace FishShooter.UI
             _toast.gameObject.SetActive(false);
 
             // top bar: title, pause, exit (design pixels from the top)
-            Art(Place("Title", 8, 5, 704, 77), "HUD_Title");
-            var pause = Place("Pause", 1398, 5, 82, 75); Art(pause, "HUD_Pause"); pause.anchorMin = pause.anchorMax = new Vector2(1f, 1f); pause.pivot = new Vector2(1f, 1f); pause.anchoredPosition = new Vector2(-(RefW - 1480), -5);
-            var exit = Place("Exit", 1484, 5, 184, 75); Art(exit, "HUD_Exit"); exit.anchorMin = exit.anchorMax = new Vector2(1f, 1f); exit.pivot = new Vector2(1f, 1f); exit.anchoredPosition = new Vector2(-(RefW - 1668), -5);
+            // Title in the top-left corner of the screen, pause and exit in the top-right corner (not inside the centred box)
+            var title = Place("Title", 0, 0, 704, 77, transform); Art(title, "HUD_Title");
+            title.localScale = Vector3.one * HudScale;
+            title.anchoredPosition = new Vector2(12f, -10f);
+            var pause = Place("Pause", 0, 0, 82, 75, transform); Art(pause, "HUD_Pause");
+            pause.anchorMin = pause.anchorMax = new Vector2(1f, 1f); pause.pivot = new Vector2(1f, 1f);
+            pause.localScale = Vector3.one * HudScale;
+            pause.anchoredPosition = new Vector2(-12f - 192f * HudScale, -10f);
+            var exit = Place("Exit", 0, 0, 184, 75, transform); Art(exit, "HUD_Exit");
+            exit.anchorMin = exit.anchorMax = new Vector2(1f, 1f); exit.pivot = new Vector2(1f, 1f);
+            exit.localScale = Vector3.one * HudScale;
+            exit.anchoredPosition = new Vector2(-12f, -10f);
             HotSpot(pause, TogglePause);
             HotSpot(exit, OnExit);
 

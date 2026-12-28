@@ -17,8 +17,6 @@ namespace FishShooter.UI
 
         private readonly Button[] _skillButtons = new Button[3];
         private readonly TextMeshProUGUI[] _skillLabels = new TextMeshProUGUI[3];
-        private readonly Button[] _groundButtons = new Button[FishingGroundCount];
-        private const int FishingGroundCount = 3;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot()
@@ -40,22 +38,8 @@ namespace FishShooter.UI
             scaler.referenceResolution = new Vector2(1080, 1920);
             scaler.matchWidthOrHeight = 0.5f;
 
-            BuildGroundRow(canvasGo.transform);
+            // the room buttons at the top were removed (owner request); every player stays on the default room
             BuildSkillRow(canvasGo.transform);
-        }
-
-        private void BuildGroundRow(Transform parent)
-        {
-            var row = MakeRow(parent, "GroundRow", new Vector2(0.5f, 1f), new Vector2(0, -120), 840, 90);
-            for (int i = 0; i < FishingGroundCount; i++)
-            {
-                var g = GalaxyRaidGrounds.All[i];
-                string id = g.Id;
-                _groundButtons[i] = MakeButton(row, i, FishingGroundCount, g.Name.ToUpperInvariant(), () =>
-                {
-                    GameManager.Instance?.TrySetGround(id);
-                });
-            }
         }
 
         private void BuildSkillRow(Transform parent)
@@ -74,18 +58,6 @@ namespace FishShooter.UI
                 _skillButtons[i] = MakeButton(row, i, Skills.Length, SkillNames[i], () => Use(idx), vertical: true);
                 _skillLabels[i] = _skillButtons[i].GetComponentInChildren<TextMeshProUGUI>();
             }
-        }
-
-        private static RectTransform MakeRow(Transform parent, string name, Vector2 anchor, Vector2 pos, float width, float height)
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            var rt = go.GetComponent<RectTransform>();
-            rt.anchorMin = rt.anchorMax = anchor;
-            rt.pivot = new Vector2(0.5f, anchor.y > 0.5f ? 1f : 0f);
-            rt.anchoredPosition = pos;
-            rt.sizeDelta = new Vector2(width, height);
-            return rt;
         }
 
         private static Button MakeButton(RectTransform row, int index, int count, string label, UnityEngine.Events.UnityAction onClick, bool vertical = false)
