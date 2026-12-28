@@ -7,7 +7,7 @@ namespace FishShooter.Gameplay
     /// </summary>
     public static class GalaxyRaidFeatures
     {
-        public static bool FishingGrounds = false;
+        public static bool FishingGrounds = true;
 
         /// <summary>
         /// Laser and Bomb change what a shot hits and charge a bet multiple, so they stay off until the
