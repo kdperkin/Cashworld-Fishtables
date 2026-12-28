@@ -340,6 +340,8 @@ namespace FishShooter.Gameplay
             bullet.transform.parent = null;
             bullet.SetActive(true);
             StyleShot(bullet, weapon);
+            // lightning beam from the barrel to the target, like the reference video
+            ImpactFx.Lightning(spawnPos, _lockedTarget != null ? _lockedTarget.transform.position : target);
 
             // the multiplier blaster scales the shot: EffectiveBet already reflects x1/x2/x3 and was the amount spent
             int currentBet = GameManager.Instance != null ? GameManager.Instance.EffectiveBet : 1;

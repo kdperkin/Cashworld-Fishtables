@@ -16,6 +16,20 @@ namespace FishShooter.Gameplay
         static readonly Color HitPink = new Color(1f, 0.45f, 0.85f);
         static readonly Color Gold = new Color(1f, 0.78f, 0.2f);
 
+        static readonly Color BeamPurple = new Color(0.75f, 0.35f, 1f);
+
+        /// <summary>Jagged purple-and-white lightning beam from the cannon to the target (reference-video style).</summary>
+        public static void Lightning(Vector3 from, Vector3 to)
+        {
+            float len = Vector3.Distance(from, to);
+            int seg = Mathf.Clamp(Mathf.RoundToInt(len / 1.2f), 6, 18);
+            float jitter = Mathf.Clamp(len * 0.025f, 0.15f, 0.6f);
+            GalaxyFx.Bolt(from, to, BeamPurple, 0.45f, 0.14f, seg, jitter);       // outer purple glow
+            GalaxyFx.Bolt(from, to, HitPink, 0.22f, 0.12f, seg, jitter * 0.7f);   // pink layer
+            GalaxyFx.Bolt(from, to, Color.white, 0.09f, 0.10f, seg, jitter * 0.4f); // white-hot core
+            GalaxyFx.FlashBall(from, 0.5f, HitCore, 0.1f, 5f);                     // muzzle flash
+        }
+
         /// <summary>Star flash with sparks where a shot lands.</summary>
         public static void Hit(Vector3 pos, float size, bool boss)
         {
