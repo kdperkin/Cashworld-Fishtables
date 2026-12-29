@@ -143,7 +143,7 @@ namespace FishShooter.Gameplay
             }
 
             float pulse = 0.85f + 0.15f * Mathf.Sin(Time.time * 2.5f);
-            if (_edge != null) { var c = _edge.color; c.a = 0.55f * _level * pulse; _edge.color = c; }
+            if (_edge != null) { var c = _edge.color; c.a = 0.32f * _level * pulse; _edge.color = c; }
             UpdateRays();
         }
 

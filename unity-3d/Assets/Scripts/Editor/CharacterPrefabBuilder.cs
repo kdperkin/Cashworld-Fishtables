@@ -209,10 +209,10 @@ namespace FishShooter.EditorTools
             mat.SetFloat("_SwimWaves", waves);
             // Neon edge glow by tier (layer standard): soft on regular characters, bright on large ones, and on bosses
             // bright enough to catch the bloom so they glow. Colour is each character's own glow colour.
-            float rimBoost = c.IsBoss ? 2.6f : c.Tier == CharacterTier.Large ? 1.7f : c.Tier == CharacterTier.Medium ? 0.9f : 0.7f;
+            float rimBoost = c.IsBoss ? 1.25f : c.Tier == CharacterTier.Large ? 1.3f : c.Tier == CharacterTier.Medium ? 0.9f : 0.7f;
             var rim = c.Glow * rimBoost; rim.a = 1f;
             mat.SetColor("_RimColor", rim);
-            mat.SetFloat("_RimPower", c.IsBoss ? 2.2f : c.Tier == CharacterTier.Large ? 2.5f : 3f);
+            mat.SetFloat("_RimPower", c.IsBoss ? 3.5f : c.Tier == CharacterTier.Large ? 3.0f : 3f);   // higher = thinner edge, so big models keep their colours
             EditorUtility.SetDirty(mat);
         }
 

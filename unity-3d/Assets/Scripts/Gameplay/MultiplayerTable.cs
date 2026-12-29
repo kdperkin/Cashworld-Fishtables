@@ -228,7 +228,7 @@ namespace FishShooter.Gameplay
             var barrelSprite = Resources.Load<Sprite>("HUD/Cannon_Barrel");
             // position 1 left side (faces right), 2 top (faces down), 3 right side (faces left)
             Vector2[] anchors = { Vector2.zero, new Vector2(0f, 0.5f), new Vector2(0.5f, 1f), new Vector2(1f, 0.5f) };
-            Vector2[] offsets = { Vector2.zero, new Vector2(70f, 40f), new Vector2(0f, -70f), new Vector2(-70f, 40f) };
+            Vector2[] offsets = { Vector2.zero, new Vector2(70f, 270f), new Vector2(0f, -70f), new Vector2(-70f, 270f) };   // side seats sit high, clear of the skill buttons
             float[] turns = { 0f, -90f, 180f, 90f };
             const float bodyW = 170f, bodyH = bodyW * 252f / 392f;
 
@@ -269,7 +269,7 @@ namespace FishShooter.Gameplay
                 tagRt.SetParent(root, false);
                 tagRt.anchorMin = tagRt.anchorMax = new Vector2(0.5f, 0.5f);
                 tagRt.sizeDelta = new Vector2(220f, 40f);
-                tagRt.anchoredPosition = pos == 2 ? new Vector2(0f, -bodyH * 0.5f - 64f) : new Vector2(0f, -bodyH * 0.5f - 40f);
+                tagRt.anchoredPosition = pos == 2 ? new Vector2(0f, -bodyH * 0.5f - 64f) : new Vector2(0f, bodyH * 0.5f + 60f);   // side seats: name above the cannon, clear of the skill buttons
                 var tmp = tagRt.gameObject.AddComponent<TextMeshProUGUI>();
                 tmp.alignment = TextAlignmentOptions.Center;
                 tmp.fontSize = 26f;
