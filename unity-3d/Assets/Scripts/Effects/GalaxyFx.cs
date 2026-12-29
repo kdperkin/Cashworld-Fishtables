@@ -263,21 +263,42 @@ namespace FishShooter.Gameplay
         }
     }
 
+    // A coin bursts out of the catch, hangs for a moment, then flies into the catcher's cannon (handoff: coins fly to the seat).
     public class FxCoin : MonoBehaviour
     {
-        private Vector3 _v;
+        private const float Burst = 0.35f, Fly = 0.55f;
+        private static PlayerCannon _cannon;
+        private Vector3 _v, _from, _ctrl;
         private float _t;
+        private bool _flying;
 
         public void Init(Vector3 velocity) { _v = velocity; }
 
         private void Update()
         {
             _t += Time.deltaTime;
-            _v += Vector3.down * 14f * Time.deltaTime;
-            transform.position += _v * Time.deltaTime;
             transform.Rotate(0f, 720f * Time.deltaTime, 0f, Space.Self);
-            transform.localScale = Vector3.Lerp(new Vector3(0.45f, 0.45f, 0.12f), Vector3.zero, Mathf.Clamp01((_t - 0.6f) / 0.4f));
-            if (_t > 1f) Destroy(gameObject);
+            if (_t < Burst)
+            {
+                _v += Vector3.down * 14f * Time.deltaTime;
+                _v *= 1f - 3f * Time.deltaTime;                       // slows to a hang before the flight
+                transform.position += _v * Time.deltaTime;
+                return;
+            }
+            if (!_flying)
+            {
+                _flying = true;
+                if (_cannon == null) _cannon = Object.FindAnyObjectByType<PlayerCannon>();
+                _from = transform.position;
+                _ctrl = _from + Vector3.up * Random.Range(1.5f, 3.5f) + Random.insideUnitSphere * 1.5f;
+            }
+            Vector3 to = _cannon != null ? _cannon.MuzzlePosition : _from + Vector3.down * 10f;
+            float k = Mathf.Clamp01((_t - Burst) / Fly);
+            float e = k * k;                                           // speeds up into the cannon
+            Vector3 a = Vector3.Lerp(_from, _ctrl, e), b = Vector3.Lerp(_ctrl, to, e);
+            transform.position = Vector3.Lerp(a, b, e);
+            transform.localScale = Vector3.Lerp(new Vector3(0.45f, 0.45f, 0.12f), new Vector3(0.2f, 0.2f, 0.06f), k);
+            if (k >= 1f) Destroy(gameObject);
         }
     }
 
