@@ -14,5 +14,9 @@ namespace FishShooter.Gameplay
         /// server supports them and the owner approves. Freeze does not change hits and is not gated by this.
         /// </summary>
         public static bool ServerSkillsReady = true;
+
+        /// <summary>Online 4-player tables (MultiplayerTable + server galaxyTables). Off: this build is single player.
+        /// The arcade cabinet (4 seats on one touchscreen) will be its own multiplayer build.</summary>
+        public static bool Multiplayer = false;
     }
 }

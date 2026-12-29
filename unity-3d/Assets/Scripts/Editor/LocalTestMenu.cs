@@ -48,7 +48,7 @@ namespace FishShooter.EditorTools
         {
             if (!Application.isPlaying) { Debug.Log("[Test] Press Play first."); return; }
             var t = FishShooter.Gameplay.MultiplayerTable.Instance;
-            if (t == null) { Debug.Log("[Test] No multiplayer table in this scene."); return; }
+            if (t == null) { Debug.Log("[Test] Multiplayer is off in this build (GalaxyRaidFeatures.Multiplayer)."); return; }
             t.StartBots();
             Debug.Log("[Test] Multiplayer bots seated.");
         }

@@ -55,7 +55,7 @@ namespace FishShooter.Gameplay
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot()
         {
-            if (Instance != null) return;
+            if (Instance != null || !GalaxyRaidFeatures.Multiplayer) return;   // single-player build: no table, no connection
             if (FindAnyObjectByType<PlayerCannon>() == null) return;      // only in the fish-table scene
             var go = new GameObject("MultiplayerTable");
             go.AddComponent<MultiplayerTable>();
