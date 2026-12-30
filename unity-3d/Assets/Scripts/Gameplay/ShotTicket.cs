@@ -15,6 +15,9 @@ namespace FishShooter.Gameplay
         public bool Failed;
         public string Error;
         public CharacterDef Prize;      // character won, or null
+        public FishCreature Target;     // the character this shot was fired at (target-based catch), or null
+        public string TargetId;         // its character id, sent to the server
+        public bool Targeted;           // true when the server rolled this shot against Target's character
         public long WinCents;           // total win from the server
         public int Awaken = 1;
         public long BalanceCents;       // server balance after this shot
@@ -33,6 +36,7 @@ namespace FishShooter.Gameplay
                 return;
             }
             Prize = string.IsNullOrEmpty(r.prizeId) ? null : GalaxyRaidPaytable.Get(r.prizeId);
+            Targeted = !string.IsNullOrEmpty(TargetId) && r.targetId == TargetId;
             WinCents = (long)System.Math.Round(r.points * 100.0);
             Awaken = Mathf.Max(1, (int)r.awaken);
             BalanceCents = (long)System.Math.Round(r.balance * 100.0);

@@ -41,7 +41,7 @@ namespace FishShooter.Gameplay
         public int BaseRewardMultiplier => Def != null ? Def.MaxPoints(GalaxyRaidRules.Odds) : baseRewardMultiplier;
         public bool IsBoss => Def != null ? Def.IsBoss : isBoss;
         public bool IsDead => _isDead;
-        public float HealthNormalized => _isDead ? 0f : 1f;
+        public float HealthNormalized => _isDead ? 0f : _serverHealth;
         public Color RewardColor => Def != null ? Def.Glow : rewardColor;
 
         /// <summary>Approximate size of the character in world units.</summary>
@@ -171,6 +171,32 @@ namespace FishShooter.Gameplay
         }
 
         // ---------------- Hits ----------------
+
+        private int _serverHits;
+        private float _serverHealth = 1f;
+        private TargetHealthBar _healthBar;
+
+        /// <summary>
+        /// Server play: a shot aimed at this character landed but did not catch it. Shows the hit and lowers the health
+        /// bar to the share of shots this character usually survives. The bar only empties when the server confirms a catch.
+        /// </summary>
+        public void ServerHit(int bet)
+        {
+            if (_isDead) return;
+            SoundManager.Instance?.PlayHit();
+            if (_flashCoroutine != null) StopCoroutine(_flashCoroutine);
+            _flashCoroutine = StartCoroutine(HitFlashRoutine());
+            CasinoFx.HitSpark(transform.position);
+            ImpactFx.Hit(VisualCenter(), VisualSize(), IsBoss);
+
+            float chance = Def != null
+                ? Mathf.Clamp(GalaxyRaidRules.Rtp / Mathf.Max(1f, GalaxyRaidRules.CappedExpectedMultiplier(Def, FishVariant.Normal, bet)), 0.001f, 0.9f)
+                : 0.1f;
+            _serverHits++;
+            _serverHealth = Mathf.Max(0.07f, Mathf.Pow(1f - chance, _serverHits));
+            if (_healthBar == null) _healthBar = TargetHealthBar.Attach(this);
+            _healthBar.Set(_serverHealth);
+        }
 
         /// <summary>Kept for older callers: one net hit with no other characters in the net.</summary>
         public void TakeDamage(float damage, int betValue) => OnNetHit(betValue, 1);

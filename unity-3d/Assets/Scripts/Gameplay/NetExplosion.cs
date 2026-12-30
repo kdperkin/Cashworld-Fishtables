@@ -151,6 +151,17 @@ namespace FishShooter.Gameplay
         private void PayServerPrize()
         {
             var t = _ticket;
+            if (t.Done && !t.Failed && t.Targeted)
+            {
+                // Target-based catch: the server rolled this shot against the character the player shot.
+                // A catch defeats that character. A hit that does not catch lowers its health bar. Nothing else is touched.
+                bool alive = t.Target != null && !t.Target.IsDead;
+                if (t.Prize == null || t.WinCents <= 0) { if (alive) t.Target.ServerHit(_betValue); return; }
+                var aimed = alive ? t.Target : FishSpawner.FindAlive(t.Prize);   // it left the screen: another of the same kind
+                if (aimed != null) aimed.CaptureServer(_betValue, t.WinCents, t.Awaken);
+                else GameManager.Instance?.AddWinnings(t.WinCents, null, true);  // none on screen: show the win on its own
+                return;
+            }
             if (!t.Done || t.Failed || t.Prize == null || t.WinCents <= 0) return;   // no win, or the shot did not go through
             // A level boss that was won is the one on screen: catch that one instead of making a new one at the net
             var fish = t.Prize.IsLevelBoss ? FishSpawner.FindAlive(t.Prize) : null;

@@ -131,7 +131,7 @@ namespace FishShooter.Gameplay
         [Serializable] private class LoginWallet { public double points; }
         [Serializable] private class LoginUser { public string id; public string username; public string role; }
         [Serializable] private class LoginResponse { public string accessToken; public LoginUser user; public LoginWallet wallet; }
-        [Serializable] private class ShotBody { public double bet; public string shotId; public string boss; public string skill; }
+        [Serializable] private class ShotBody { public double bet; public string shotId; public string boss; public string skill; public string target; }
 
         /// <summary>The server's answer to one shot. Amounts are whole points (1 point = $1).</summary>
         [Serializable]
@@ -140,6 +140,7 @@ namespace FishShooter.Gameplay
             public string shotId;
             public double bet;
             public string prizeId;      // character won, or null/empty for no win
+            public string targetId;     // the character this shot was rolled against (target-based catch), or null/empty
             public double points;       // total won this shot
             public double direct;       // paid right away (up to $200)
             public double queued;       // released over the next 20 seconds
@@ -197,19 +198,22 @@ namespace FishShooter.Gameplay
         public void Shot(int bet, string shotId, string boss, Action<ShotResult> done) => Shot(bet, shotId, boss, null, done);
 
         /// <summary>skill = "laser" or "bomb" for a skill volley (costs bet x targets), or null for a plain shot.</summary>
-        public void Shot(int bet, string shotId, string boss, string skill, Action<ShotResult> done)
+        public void Shot(int bet, string shotId, string boss, string skill, Action<ShotResult> done) => Shot(bet, shotId, boss, skill, null, done);
+
+        /// <summary>target = id of the character the player shot (or null). The server rolls the catch against that character.</summary>
+        public void Shot(int bet, string shotId, string boss, string skill, string target, Action<ShotResult> done)
         {
-            StartCoroutine(ShotRoutine(bet, shotId, boss, skill, done));
+            StartCoroutine(ShotRoutine(bet, shotId, boss, skill, target, done));
         }
 
-        private IEnumerator ShotRoutine(int bet, string shotId, string boss, string skill, Action<ShotResult> done)
+        private IEnumerator ShotRoutine(int bet, string shotId, string boss, string skill, string target, Action<ShotResult> done)
         {
             if (!IsLoggedIn)
             {
                 done?.Invoke(new ShotResult { shotId = shotId, error = "Not signed in." });
                 yield break;
             }
-            string json = JsonUtility.ToJson(new ShotBody { bet = bet, shotId = shotId, boss = boss ?? "", skill = skill ?? "" });
+            string json = JsonUtility.ToJson(new ShotBody { bet = bet, shotId = shotId, boss = boss ?? "", skill = skill ?? "", target = target ?? "" });
             using (var req = Post("/api/galaxy/shot", json, AccessToken))
             {
                 yield return req.SendWebRequest();

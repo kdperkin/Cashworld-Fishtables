@@ -372,7 +372,10 @@ namespace FishShooter.Gameplay
                 }
                 // The Bomb blast shows where it lands. Radius is in world units (the spec's 150 px is the on-screen size).
                 if (skill == "bomb") GalaxyFx.FlashBall(target, 3f, new Color(1f, 0.55f, 0.15f));
-                CashWorldServer.Instance.Shot(currentBet / 100, ticket.ShotId, boss != null ? boss.Id : null, skill, res =>
+                // Target-based catch: tell the server which character this shot is going to.
+                var aimedFish = AimedCreature(target, boss);
+                if (aimedFish != null) { ticket.Target = aimedFish; ticket.TargetId = aimedFish.Def.Id; }
+                CashWorldServer.Instance.Shot(currentBet / 100, ticket.ShotId, boss != null ? boss.Id : null, skill, ticket.TargetId, res =>
                 {
                     ticket.Apply(res);
                     GameManager.Instance?.OnServerResult(ticket);
@@ -385,6 +388,28 @@ namespace FishShooter.Gameplay
             SoundManager.Instance?.PlayShoot((int)weapon, weapon == Weapon.FireBlaster ? 1.25f : 1f);
             SideBlasters.Instance?.Fire();
             Fired?.Invoke();
+        }
+
+        /// <summary>
+        /// The character a shot is going to: the locked target, or the live character nearest the aim point if the
+        /// aim point is on it. A level boss counts only while it is the boss on screen. Null if the shot is at open water.
+        /// </summary>
+        private FishCreature AimedCreature(Vector3 aimPoint, CharacterDef activeBoss)
+        {
+            FishCreature best = _lockedTarget != null && !_lockedTarget.IsDead ? _lockedTarget : null;
+            if (best == null)
+            {
+                float bestDist = float.MaxValue;
+                foreach (var f in FishCreature.Active)
+                {
+                    if (f == null || f.IsDead || f.Def == null) continue;
+                    float d = Vector3.Distance(f.transform.position, aimPoint);
+                    if (d <= f.Radius + 0.75f && d < bestDist) { bestDist = d; best = f; }
+                }
+            }
+            if (best == null || best.Def == null) return null;
+            if (best.Def.IsLevelBoss && (activeBoss == null || activeBoss.Id != best.Def.Id)) return null;
+            return best;
         }
 
         // ---------------- Weapons ----------------
