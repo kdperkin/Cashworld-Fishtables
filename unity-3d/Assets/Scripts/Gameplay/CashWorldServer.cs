@@ -152,6 +152,15 @@ namespace FishShooter.Gameplay
             public double playerDailyCap;
             public double queueSeconds;
             public string error;        // set when the server refused the shot
+            public JackpotWin[] jackpots;   // jackpot pots this shot won (usually none)
+        }
+
+        /// <summary>One jackpot pot won by a shot. amount is whole points (1 point = $1).</summary>
+        [Serializable]
+        public class JackpotWin
+        {
+            public string tier;         // mini, minor, major, grand
+            public double amount;
         }
 
         private void Awake()

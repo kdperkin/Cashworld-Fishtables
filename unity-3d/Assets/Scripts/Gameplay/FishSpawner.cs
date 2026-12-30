@@ -86,6 +86,13 @@ namespace FishShooter.Gameplay
         /// Creates one fish of this character at a point, for a shot that has already won it.
         /// The caller pays it out right away.
         /// </summary>
+        /// <summary>The model prefab for a character id (e.g. "Astronaut"), or null. For show pieces such as the jackpot page.</summary>
+        public GameObject PrefabFor(string id)
+        {
+            foreach (var e in roster) if (e.characterId == id) return e.prefab;
+            return null;
+        }
+
         public FishCreature SpawnPrize(CharacterDef d, Vector3 at)
         {
             if (d == null) return null;

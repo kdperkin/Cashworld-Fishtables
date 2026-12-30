@@ -279,7 +279,7 @@ namespace FishShooter.Gameplay
         /// <param name="fromTap">true for a fresh tap: a tap during cooldown is kept briefly, not dropped.</param>
         private void TryFire(bool fromTap)
         {
-            if (PurchasePanel.IsOpen) return;   // no shooting (or auto-fire) while adding money
+            if (PurchasePanel.IsOpen || JackpotPopup.IsOpen) return;   // no shooting (or auto-fire) while adding money or on the jackpot page
             if (_fireCooldown > 0f)
             {
                 if (fromTap) _bufferedShotUntil = Time.time + shotBufferSeconds;
@@ -294,6 +294,7 @@ namespace FishShooter.Gameplay
                     _noFundsBannerAt = Time.time + 2f;
                     RaidBanner.Show("NOT ENOUGH POINTS. LOWER YOUR BET OR ADD POINTS.", new Color(1f, 0.6f, 0.2f), 2f);
                 }
+                if (!PayoutLimits.PlayerLockedOut) PurchasePanel.OutOfFunds();   // balance can't cover the bet: open the load pop-up
                 return;
             }
             LastShotWasTap = fromTap;
@@ -390,25 +391,28 @@ namespace FishShooter.Gameplay
             Fired?.Invoke();
         }
 
+        private static bool Shootable(FishCreature f, CharacterDef activeBoss)
+        {
+            return f != null && !f.IsDead && f.Def != null
+                && (!f.Def.IsLevelBoss || (activeBoss != null && activeBoss.Id == f.Def.Id));
+        }
+
         /// <summary>
-        /// The character a shot is going to: the locked target, or the live character nearest the aim point if the
-        /// aim point is on it. A level boss counts only while it is the boss on screen. Null if the shot is at open water.
+        /// The character a shot is going to: the locked target, or the live on-screen
+        /// one nearest the aim point. A level boss counts only while it is the boss on screen. Null if nothing is on screen.
         /// </summary>
         private FishCreature AimedCreature(Vector3 aimPoint, CharacterDef activeBoss)
         {
-            FishCreature best = _lockedTarget != null && !_lockedTarget.IsDead ? _lockedTarget : null;
-            if (best == null)
+            if (_lockedTarget != null && Shootable(_lockedTarget, activeBoss)) return _lockedTarget;
+            // The character nearest the aim point, wherever it is on screen, so every shot is at something that can fall.
+            FishCreature best = null;
+            float bestDist = float.MaxValue;
+            foreach (var f in FishCreature.Active)
             {
-                float bestDist = float.MaxValue;
-                foreach (var f in FishCreature.Active)
-                {
-                    if (f == null || f.IsDead || f.Def == null) continue;
-                    float d = Vector3.Distance(f.transform.position, aimPoint);
-                    if (d <= f.Radius + 0.75f && d < bestDist) { bestDist = d; best = f; }
-                }
+                if (!Shootable(f, activeBoss) || !GalaxyFx.OnScreen(f.transform.position)) continue;
+                float d = Vector3.Distance(f.transform.position, aimPoint) - f.Radius;   // measured to its edge, so big characters are not penalised
+                if (d < bestDist) { bestDist = d; best = f; }
             }
-            if (best == null || best.Def == null) return null;
-            if (best.Def.IsLevelBoss && (activeBoss == null || activeBoss.Id != best.Def.Id)) return null;
             return best;
         }
 

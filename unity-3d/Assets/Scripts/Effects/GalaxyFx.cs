@@ -170,17 +170,50 @@ namespace FishShooter.Gameplay
             return go;
         }
 
+        private static Mesh _coinMesh;
+
+        /// <summary>A round coin (a flat cylinder), so coins read as 3D discs that catch the light as they tumble.</summary>
+        public static Mesh CoinMesh
+        {
+            get
+            {
+                if (_coinMesh == null)
+                {
+                    var tmp = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    _coinMesh = tmp.GetComponent<MeshFilter>().sharedMesh;
+                    Object.Destroy(tmp);
+                }
+                return _coinMesh;
+            }
+        }
+
+        /// <summary>Shiny gold for the 3D coins: metallic, smooth, with a little glow so they show on a dark scene.</summary>
+        public static Material CoinMaterial
+        {
+            get
+            {
+                if (_coin == null)
+                {
+                    _coin = GlowMaterial(new Color(1f, 0.78f, 0.16f), 1.1f);
+                    if (_coin.HasProperty("_Metallic")) _coin.SetFloat("_Metallic", 1f);
+                    if (_coin.HasProperty("_Smoothness")) _coin.SetFloat("_Smoothness", 0.85f);
+                }
+                return _coin;
+            }
+        }
+
+        /// <summary>A burst of 3D gold coins that fly out, tumble, hang, then stream to the player's cannon.</summary>
         public static void CoinBurst(Vector3 pos, int count)
         {
-            count = Mathf.Clamp(count, 3, 60);
-            if (_coin == null) _coin = GlowMaterial(new Color(1f, 0.8f, 0.15f), 3f);
-            var mat = _coin;
+            count = Mathf.Clamp(count, 10, 60);
+            var mat = CoinMaterial;
             for (int i = 0; i < count; i++)
             {
                 var go = new GameObject("FX_Coin");
                 go.transform.position = pos;
-                go.transform.localScale = new Vector3(0.45f, 0.45f, 0.12f);
-                go.AddComponent<MeshFilter>().sharedMesh = SphereMesh;
+                go.transform.localScale = new Vector3(0.55f, 0.05f, 0.55f);     // a disc: 0.55 wide, 0.1 thick
+                go.transform.rotation = Random.rotation;
+                go.AddComponent<MeshFilter>().sharedMesh = CoinMesh;
                 var r = go.AddComponent<MeshRenderer>();
                 r.sharedMaterial = mat;
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -277,7 +310,7 @@ namespace FishShooter.Gameplay
         private void Update()
         {
             _t += Time.deltaTime;
-            transform.Rotate(0f, 720f * Time.deltaTime, 0f, Space.Self);
+            transform.Rotate(540f * Time.deltaTime, 0f, 300f * Time.deltaTime, Space.Self);   // tumble end over end, like a flipped coin
             if (_t < Burst)
             {
                 _v += Vector3.down * 14f * Time.deltaTime;

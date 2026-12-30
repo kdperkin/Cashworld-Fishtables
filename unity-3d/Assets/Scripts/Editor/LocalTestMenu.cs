@@ -36,6 +36,13 @@ namespace FishShooter.EditorTools
             ArcadeFx.GoldScreenFlash(1f);
         }
 
+        [MenuItem("CashWorld/Test/Jackpot Page")]
+        private static void TestJackpot()
+        {
+            if (!Application.isPlaying) { Debug.Log("Press Play first."); return; }
+            JackpotPopup.Show("GRAND JACKPOT", 125000);   // shows $1,250.00; a picture only, nothing is paid
+        }
+
         [MenuItem("CashWorld/Test/Purchase Panel")]
         private static void TestPurchase()
         {

@@ -204,7 +204,10 @@ namespace FishShooter.Gameplay
         /// <summary>Winnings the player has today (cents).</summary>
         public static long PlayerWonToday { get { Load(); RollPeriods(); return _playerDayWon; } }
 
-        public static bool PlayerLockedOut => PlayerWonToday >= PlayerDailyCapCents;
+        /// <summary>Editor sample-scene testing only (never in server play or a built game): limits and pacing off, odds raised.</summary>
+        public static bool SampleHighPace => Application.isEditor && GalaxyRaidFeatures.SampleHighPace && !CashWorldServer.Online;
+
+        public static bool PlayerLockedOut => !SampleHighPace && PlayerWonToday >= PlayerDailyCapCents;
 
         /// <summary>Bets the player has placed today (cents).</summary>
         public static long PlayerWageredToday { get { Load(); RollPeriods(); return _playerDayBet; } }
@@ -291,6 +294,7 @@ namespace FishShooter.Gameplay
         {
             get
             {
+                if (SampleHighPace) return GalaxyRaidFeatures.SamplePaceBoost;
                 Load(); RollPeriods();
                 var now = NowEastern;
                 float dayUse = (float)_houseDayPaid / DailyBudgetCents();
@@ -312,6 +316,7 @@ namespace FishShooter.Gameplay
         {
             Load(); RollPeriods();
             if (amount <= 0) return 0;
+            if (SampleHighPace) return amount;
             long playerRoom = PlayerLockedOut ? 0 : Math.Max(0, PlayerDailyCapCents - _playerDayWon);
             long dayRoom = Math.Max(0, DailyBudgetCents() - _houseDayPaid);
             long weekRoom = Math.Max(0, WeeklyBudgetCents(NowEastern) - _houseWeekPaid);

@@ -16,6 +16,7 @@ namespace FishShooter.Gameplay
         /// <summary>Show the bubble on this target, or hide it (null).</summary>
         public static void Show(FishCreature target)
         {
+            if (target != null && target.IsBoss) target = null;   // no bubble around boss characters (owner, 2026-12-30)
             if (_instance == null)
             {
                 var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);

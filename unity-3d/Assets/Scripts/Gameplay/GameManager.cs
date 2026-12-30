@@ -241,6 +241,7 @@ namespace FishShooter.Gameplay
             }
             _serverBalanceCents = t.BalanceCents;
             _unshownWinCents += t.WinCents;
+            if (t.JackpotCents > 0) JackpotPopup.Show(string.IsNullOrEmpty(t.JackpotTier) ? "JACKPOT" : t.JackpotTier.ToUpper() + " JACKPOT", t.JackpotCents);
             if (t.DailyCapReached && !_capBannerShown)
             {
                 _capBannerShown = true;

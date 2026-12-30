@@ -172,6 +172,43 @@ namespace FishShooter.Audio
             PlayClip(Imported("Bosses/" + BossFileName(speciesName) + "_Defeat"), 1f);
         }
 
+        // ---------- Character voices ----------
+        // Every character keeps its own sound: the clip and pitch are picked from its id, so the same character
+        // always sounds the same and different characters sound different. Bosses use their own boss clips.
+        private static readonly string[] SmallVoices   = { "Treasure/Gold_Coin_Pickup", "Treasure/Gold_Coin_Drop", "Treasure/Diamond_Pickup" };
+        private static readonly string[] MediumVoices  = { "Treasure/Crystal_Shatter", "Treasure/Coin_Pile_Impact", "Space/Alien_Sonar" };
+        private static readonly string[] LargeVoices   = { "Treasure/Rare_Gem_Discovery", "Treasure/Gold_Burst", "Space/Asteroid_Flyby" };
+        private static readonly string[] SpecialVoices = { "Treasure/Treasure_Unlock", "Treasure/Treasure_Reveal", "Space/Warp_Jump" };
+        private float _voiceNext;
+
+        private static int VoiceKey(string id)
+        {
+            int h = 17;
+            if (id != null) foreach (char c in id) h = unchecked(h * 31 + c);
+            return h & 0x7fffffff;
+        }
+
+        /// <summary>A shot landed on this character. Same soft thud for all, pitched per character.</summary>
+        public void PlayCharacterHit(string characterId, bool boss)
+        {
+            if (_sfxSource == null) return;
+            if (boss) { PlayHit(); return; }
+            _sfxSource.pitch = 0.85f + (VoiceKey(characterId) % 7) * 0.05f;
+            _sfxSource.PlayOneShot(_hitClip, 0.28f);
+        }
+
+        /// <summary>This character was defeated. tier: 0 small, 1 medium, 2 large, 3 boss, 4 special.</summary>
+        public void PlayCharacterDefeat(string characterId, int tier)
+        {
+            if (Time.unscaledTime < _voiceNext) return;      // several falling at once: one voice, not a pile-up
+            _voiceNext = Time.unscaledTime + 0.06f;
+            string[] pool = tier <= 0 ? SmallVoices : tier == 1 ? MediumVoices : tier == 4 ? SpecialVoices : LargeVoices;
+            int key = VoiceKey(characterId);
+            string clip = characterId == "Astronaut" ? "Space/Spaceship_Engine" : pool[key % pool.Length];
+            float pitch = 0.9f + ((key / 7) % 5) * 0.05f;
+            PlayClip(Imported(clip), pitch, 0.7f);
+        }
+
         public void PlayHit()
         {
             // soft thud only (the metal clank on every hit was too clicky)

@@ -16,7 +16,7 @@ namespace FishShooter.Gameplay
         public static void Attach(FishCreature fish)
         {
             var d = fish.Def;
-            if (d == null || (d.Tier != CharacterTier.Large && d.Tier != CharacterTier.Boss)) return;
+            if (d == null || d.Tier != CharacterTier.Large || d.IsBoss) return;   // large characters only: bosses carry no bubble (owner, 2026-12-30)
             if (fish.GetComponent<GoldAura>() != null) return;
             var a = fish.gameObject.AddComponent<GoldAura>();
             a._size = Mathf.Max(3f, fish.Radius * (d.IsBoss ? 3.2f : 2.6f));

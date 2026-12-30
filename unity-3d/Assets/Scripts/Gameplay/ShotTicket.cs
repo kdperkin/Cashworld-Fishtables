@@ -22,6 +22,8 @@ namespace FishShooter.Gameplay
         public int Awaken = 1;
         public long BalanceCents;       // server balance after this shot
         public bool DailyCapReached;
+        public long JackpotCents;       // jackpot pots won by this shot (already inside the balance)
+        public string JackpotTier;      // the biggest pot won, e.g. "grand"
 
         public ShotTicket(int betCents) { BetCents = betCents; }
 
@@ -41,6 +43,16 @@ namespace FishShooter.Gameplay
             Awaken = Mathf.Max(1, (int)r.awaken);
             BalanceCents = (long)System.Math.Round(r.balance * 100.0);
             DailyCapReached = r.playerDailyCap > 0 && r.playerWonToday >= r.playerDailyCap;
+            if (r.jackpots != null)
+            {
+                double top = 0;
+                foreach (var j in r.jackpots)
+                {
+                    if (j == null || j.amount <= 0) continue;
+                    JackpotCents += (long)System.Math.Round(j.amount * 100.0);
+                    if (j.amount > top) { top = j.amount; JackpotTier = j.tier; }
+                }
+            }
         }
     }
 }

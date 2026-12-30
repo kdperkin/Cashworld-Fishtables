@@ -41,7 +41,7 @@ namespace FishShooter.Gameplay
         public int BaseRewardMultiplier => Def != null ? Def.MaxPoints(GalaxyRaidRules.Odds) : baseRewardMultiplier;
         public bool IsBoss => Def != null ? Def.IsBoss : isBoss;
         public bool IsDead => _isDead;
-        public float HealthNormalized => _isDead ? 0f : _serverHealth;
+        public float HealthNormalized => _isDead ? 0f : 1f;
         public Color RewardColor => Def != null ? Def.Glow : rewardColor;
 
         /// <summary>Approximate size of the character in world units.</summary>
@@ -172,30 +172,33 @@ namespace FishShooter.Gameplay
 
         // ---------------- Hits ----------------
 
-        private int _serverHits;
-        private float _serverHealth = 1f;
-        private TargetHealthBar _healthBar;
-
         /// <summary>
-        /// Server play: a shot aimed at this character landed but did not catch it. Shows the hit and lowers the health
-        /// bar to the share of shots this character usually survives. The bar only empties when the server confirms a catch.
+        /// Server play: a shot aimed at this character landed but did not catch it. Shows the hit on the character.
+        /// There is no health bar: the server decides every catch, and a caught character bursts into coins.
         /// </summary>
         public void ServerHit(int bet)
         {
             if (_isDead) return;
-            SoundManager.Instance?.PlayHit();
+            ShowHit();
+        }
+
+        /// <summary>What every landed shot looks and sounds like on this character: its own hit sound, a flash on the
+        /// body, sparks, and a burst in the character's own colour. Bosses also shake the view.</summary>
+        private void ShowHit()
+        {
+            SoundManager.Instance?.PlayCharacterHit(characterId, IsBoss);
             if (_flashCoroutine != null) StopCoroutine(_flashCoroutine);
             _flashCoroutine = StartCoroutine(HitFlashRoutine());
+
             CasinoFx.HitSpark(transform.position);
             ImpactFx.Hit(VisualCenter(), VisualSize(), IsBoss);
-
-            float chance = Def != null
-                ? Mathf.Clamp(GalaxyRaidRules.Rtp / Mathf.Max(1f, GalaxyRaidRules.CappedExpectedMultiplier(Def, FishVariant.Normal, bet)), 0.001f, 0.9f)
-                : 0.1f;
-            _serverHits++;
-            _serverHealth = Mathf.Max(0.07f, Mathf.Pow(1f - chance, _serverHits));
-            if (_healthBar == null) _healthBar = TargetHealthBar.Attach(this);
-            _healthBar.Set(_serverHealth);
+            Color glow = RewardColor;
+            if (IsBoss)
+            {
+                GalaxyFx.Flash(transform.position, Mathf.Max(0.8f, Radius * 0.7f), new Color(1f, 0.35f, 0.2f), 0.22f);
+                GalaxyFx.Shake(0.4f, 0.1f);
+            }
+            else GalaxyFx.Flash(VisualCenter(), Mathf.Clamp(VisualSize() * 0.45f, 0.5f, 2.2f), glow, 0.18f, 3f);
         }
 
         /// <summary>Kept for older callers: one net hit with no other characters in the net.</summary>
@@ -205,19 +208,7 @@ namespace FishShooter.Gameplay
         public bool OnNetHit(int bet, int sharedHits)
         {
             if (_isDead) return false;
-            SoundManager.Instance?.PlayHit();
-            if (_flashCoroutine != null) StopCoroutine(_flashCoroutine);
-            _flashCoroutine = StartCoroutine(HitFlashRoutine());
-
-            // A spark on every hit so each shot that lands is felt. Bosses flash hard and burst, and shake the view.
-            CasinoFx.HitSpark(transform.position);
-            // star flash with sparks on every hit (reference-video style)
-            ImpactFx.Hit(VisualCenter(), VisualSize(), IsBoss);
-            if (IsBoss)
-            {
-                GalaxyFx.Flash(transform.position, Mathf.Max(0.8f, Radius * 0.7f), new Color(1f, 0.35f, 0.2f), 0.22f);
-                GalaxyFx.Shake(0.4f, 0.1f);
-            }
+            ShowHit();   // a spark, flash and the character's own sound on every hit, so each shot that lands is felt
 
             bool caught = Def != null
                 ? GalaxyRaidRules.RollCapture(Def, Variant, sharedHits, bet)
@@ -304,6 +295,8 @@ namespace FishShooter.Gameplay
                 SpecialAttacks.Trigger(this, bet);
 
             if (IsBoss) SoundManager.Instance?.PlayBossDefeat(SpeciesName);
+            else SoundManager.Instance?.PlayCharacterDefeat(characterId, Def != null ? (int)Def.Tier : 0);   // each character has its own defeat sound
+            if (!IsBoss && win > 0 && winTier >= WinBanner.Jackpot) JackpotPopup.Show("JACKPOT", win);          // jackpot-size catch: the jackpot page
             // a paid catch bursts into coins; a catch that paid nothing is pulled into the portal
             bool burst = win > 0;
             if (!burst)

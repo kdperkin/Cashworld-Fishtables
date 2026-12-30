@@ -18,5 +18,15 @@ namespace FishShooter.Gameplay
         /// <summary>Online 4-player tables (MultiplayerTable + server galaxyTables). Off: this build is single player.
         /// The arcade cabinet (4 seats on one touchscreen) will be its own multiplayer build.</summary>
         public static bool Multiplayer = false;
+
+        /// <summary>
+        /// Sample scene test setting. In the Unity editor, when NOT signed in to the server, the local payout
+        /// limits and pacing are skipped and catch chances are raised, so characters fall quickly while testing.
+        /// It never applies to signed-in (server) play or to a built game: the server decides those.
+        /// </summary>
+        public static bool SampleHighPace = true;
+
+        /// <summary>Catch-chance multiplier used by SampleHighPace (1 = normal odds).</summary>
+        public static float SamplePaceBoost = 1.5f;
     }
 }
