@@ -304,13 +304,17 @@ namespace FishShooter.Gameplay
                 SpecialAttacks.Trigger(this, bet);
 
             if (IsBoss) SoundManager.Instance?.PlayBossDefeat(SpeciesName);
-            // the character is pulled into a portal
-            CasinoFx.Portal(VisualCenter(), VisualSize(), IsBoss);
-            SoundManager.Instance?.PlayWarp();
+            // a paid catch bursts into coins; a catch that paid nothing is pulled into the portal
+            bool burst = win > 0;
+            if (!burst)
+            {
+                CasinoFx.Portal(VisualCenter(), VisualSize(), IsBoss);
+                SoundManager.Instance?.PlayWarp();
+            }
             OnDied?.Invoke(this);
             var mover = GetComponent<FishPathMovement>();
             if (mover != null) mover.enabled = false;
-            StartCoroutine(DeathAnimationRoutine());
+            StartCoroutine(burst ? CoinBurstRoutine(win / (float)Mathf.Max(1, bet)) : DeathAnimationRoutine());
             return win;
         }
 
@@ -376,6 +380,29 @@ namespace FishShooter.Gameplay
                 if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
             }
             return any ? b.center : transform.position;
+        }
+
+        /// <summary>The character swells, flashes white and pops into coins. Bigger characters and bigger wins throw more.</summary>
+        private IEnumerator CoinBurstRoutine(float winMultiple)
+        {
+            float duration = IsBoss ? 0.45f : 0.2f;
+            float elapsed = 0f;
+            Vector3 center = VisualCenter();
+            float size = VisualSize();
+            Vector3 start = transform.position;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                transform.localScale = _baseScale * (1f + 0.35f * t * t);
+                transform.position = start + (Vector3)(UnityEngine.Random.insideUnitCircle * size * 0.03f * t);
+                SetEmissionColor(Color.Lerp(RewardColor * 3f, Color.white * 7f, t));
+                yield return null;
+            }
+            int coins = Mathf.RoundToInt(8f + size * 2f + Mathf.Sqrt(Mathf.Max(1f, winMultiple)) * 2f);
+            GalaxyFx.CoinBurst(center, Mathf.Min(coins, IsBoss ? 60 : 36));
+            GalaxyFx.FlashBall(center, Mathf.Max(1.2f, size * 0.7f), Color.white, 0.16f, 7f);
+            Destroy(gameObject);
         }
 
         private IEnumerator DeathAnimationRoutine()

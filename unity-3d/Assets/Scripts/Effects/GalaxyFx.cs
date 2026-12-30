@@ -172,7 +172,7 @@ namespace FishShooter.Gameplay
 
         public static void CoinBurst(Vector3 pos, int count)
         {
-            count = Mathf.Clamp(count, 3, 40);
+            count = Mathf.Clamp(count, 3, 60);
             if (_coin == null) _coin = GlowMaterial(new Color(1f, 0.8f, 0.15f), 3f);
             var mat = _coin;
             for (int i = 0; i < count; i++)
