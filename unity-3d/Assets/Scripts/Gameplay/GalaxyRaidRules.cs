@@ -214,7 +214,7 @@ namespace FishShooter.Gameplay
         {
             if (d == null) return 1f;
             bool online = CashWorldServer.Online;
-            float rtp = online ? 0.97f : Rtp;
+            float rtp = online ? 0.95f : Rtp;
             float share = Mathf.Min(1f, rtp / CappedExpectedMultiplier(d, v, bet) / BigMinChance);
             if (IsSmall(d)) return share;
             return share * (online ? ServerPayScale : Mathf.Clamp(PayoutLimits.OddsMultiplier, BigPayFloor, 1f));
