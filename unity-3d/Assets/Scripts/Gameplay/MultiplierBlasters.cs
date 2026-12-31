@@ -1,18 +1,41 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using FishShooter.UI;
 using FishShooter.Audio;
 
 namespace FishShooter.Gameplay
 {
     /// <summary>
-    /// Two extra blasters in the bottom corners, flanking the main cannon. Tap one to bet at that multiplier
-    /// (x2 / x3): every shot then costs and pays that many times the bet, so the odds stay fair. Tap it again
-    /// (or pick the other) to change; the main cannon in the middle is x1.
-    /// Self-contained: builds its own on-screen blasters, no scene setup needed.
+    /// The two side cannons, one at each end of the console. They are built exactly like the middle SPACE BLASTER
+    /// (CannonSkin): the same art, drawn on the dashboard's design grid so the base sits inside the bar on any screen,
+    /// with a barrel that turns toward whatever the player is aiming at and kicks back on every shot.
+    ///
+    /// Tap one to bet at that multiplier (x2 / x3): every shot then costs and pays that many times the bet, so the
+    /// odds stay fair. Tap it again (or pick the other) to go back to the middle cannon's x1.
+    /// The plate under each one shows live numbers: what a shot costs at the current bet, and which cannon is firing.
+    /// Self-contained: no scene setup.
     /// </summary>
     public class MultiplierBlasters : MonoBehaviour
     {
+        // ---------- placement, in the dashboard's design pixels (1672 x 941, the grid the console is drawn on) ----------
+        const float Scale = 0.6f;        // of the middle cannon
+        const float BodyHalfH = 126f;    // Cannon_Body is 392 x 252 design px and is drawn centred on its pivot
+        const float BarSink = 26f;       // how far the base sits below the bar's top edge (the middle cannon's own depth)
+        const float MuzzleUp = 185f;     // pivot to barrel tip, as on the middle cannon
+        const float LeftX = 180f, RightX = 1492f;
+        const float PlateDrop = 34f;     // the label sits this far below the pivot, on the bar's face
+
+        /// <summary>Pivot height: chosen so the base sinks into the bar exactly as deep as the middle cannon's.</summary>
+        static float PivotY { get { return CashWorldDashboard.ConsoleTop + BarSink - BodyHalfH * Scale; } }
+
+        [Tooltip("Plane in front of the play lane, matching the middle cannon.")]
+        public float depth = -3f;
+        [Tooltip("Turn limit either side of straight up, degrees.")]
+        public float maxAngle = 72f;
+        public float turnSpeed = 16f;
+        public float recoil = 9f;        // design pixels, as on the middle cannon
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot()
         {
@@ -22,161 +45,146 @@ namespace FishShooter.Gameplay
             new GameObject("MultiplierBlasters").AddComponent<MultiplierBlasters>();
         }
 
-        private Image _left, _right;
-        private int _active = 1;
+        /// <summary>One side cannon.</summary>
+        private class Gun
+        {
+            public int Mult;
+            public float DesignX;
+            public Transform Body, Barrel;
+            public SpriteRenderer BodySr, BarrelSr;
+            public TextMeshProUGUI Cost, Badge;
+            public float Angle, Kick;
+            public Vector3 Muzzle;
+            public int ShownBet = -1;
+            public bool ShownOn;
+        }
+
         private static MultiplierBlasters _instance;
-        private int _nextCorner;
-
-        /// <summary>
-        /// The corner cannons join in: one of them (alternating) fires its own lightning at the same target,
-        /// with a muzzle flash and a quick recoil. Visual only; the shot is the main cannon's.
-        /// </summary>
-        public static void FireAlong(Vector3 target)
-        {
-            if (_instance == null || _instance._left == null || _instance._right == null) return;
-            var img = (_instance._nextCorner++ & 1) == 0 ? _instance._left : _instance._right;
-            var root = img.rectTransform.parent as RectTransform;
-            var barrel = root != null ? root.Find("Barrel") as RectTransform : null;
-            var tip = barrel != null ? barrel : img.rectTransform;
-            var cam = Camera.main;
-            if (cam == null) return;
-            Vector3 screen = RectTransformUtility.WorldToScreenPoint(null, tip.TransformPoint(new Vector3(0f, tip.rect.yMax, 0f)));
-            Vector3 from = GalaxyFx.ViewportToLane(screen.x / Screen.width, screen.y / Screen.height);
-            ImpactFx.Lightning(from, target);
-            _instance.StartCoroutine(_instance.Recoil(root));
-        }
-
-        private System.Collections.IEnumerator Recoil(RectTransform root)
-        {
-            if (root == null) yield break;
-            Vector2 home = new Vector2(root.anchoredPosition.x, _seatY);   // always settle back on the seat, even if the bar moved mid-recoil
-            for (float t = 0; t < 0.12f; t += Time.unscaledDeltaTime)
-            {
-                root.anchoredPosition = home + Vector2.down * 14f * (1f - t / 0.12f);
-                yield return null;
-            }
-            root.anchoredPosition = home;
-        }
+        private Gun _left, _right;
+        private PlayerCannon _cannon;
+        private Camera _cam;
+        private int _active = 1;
+        private int _nextGun;
+        private bool _built;
 
         private void Start()
         {
             _instance = this;
             GameManager.ShotMultiplier = 1;
-            Build();
         }
 
         private void OnDestroy()
         {
+            if (_instance == this) _instance = null;
             GameManager.ShotMultiplier = 1;
         }
 
-        // ---------- Seating on the bottom bar ----------
-        // The cannons sit just above the top edge of the bottom bar (the HUD console), so they never cover it.
-        // The bar's height changes with the screen shape, so its top edge is measured, not assumed.
-        private Canvas _canvas;
-        private RectTransform _console;
-        private readonly Vector3[] _corners = new Vector3[4];
-        private float _seatY = 18f;
+        // ---------------- Build ----------------
 
-        /// <summary>Height of the bottom bar's top edge, in this canvas's units (1920x1080 reference). 0 until it is known.</summary>
-        public static float BarTop { get; private set; }
-
-        private void LateUpdate()
+        private bool Build()
         {
-            if (_left == null || _right == null || _canvas == null) return;
-            if (_console == null)
-            {
-                var dash = FishShooter.UI.CashWorldDashboard.Instance;
-                if (dash == null || dash.Root == null) return;
-                foreach (var rt in dash.Root.GetComponentsInChildren<RectTransform>(true))
-                    if (rt.name == "Console") { _console = rt; break; }
-                if (_console == null) return;
-            }
-            _console.GetWorldCorners(_corners);                                  // overlay canvas: these are screen pixels
-            float top = _corners[1].y / Mathf.Max(0.01f, _canvas.scaleFactor);   // into this canvas's units
-            if (top <= 0f || Mathf.Abs(top + 6f - _seatY) < 0.5f) return;
-            BarTop = top;
-            _seatY = top + 6f;
-            Seat(_left); Seat(_right);
-        }
+            var dash = CashWorldDashboard.Instance;
+            if (dash == null || dash.Root == null) return false;           // the console builds first; wait for it
+            _cannon = FindAnyObjectByType<PlayerCannon>();
+            if (_cannon == null) return false;
 
-        private void Seat(Image body)
-        {
-            var root = body.rectTransform.parent as RectTransform;
-            if (root != null) root.anchoredPosition = new Vector2(root.anchoredPosition.x, _seatY);
-        }
-
-        private void Build()
-        {
-            var canvasGo = new GameObject("MultBlasterCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            DontDestroyOnLoad(canvasGo);
-            var canvas = canvasGo.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 45;   // above the HUD console (40), below pop-ups (50)
-            _canvas = canvas;
-            var scaler = canvasGo.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080);
-            scaler.matchWidthOrHeight = 0.5f;
-
-            // One at each bottom corner, seated on top of the bottom bar (see LateUpdate), never over it.
-            _left = MakeBlaster(canvasGo.transform, "x2", 2, new Vector2(0f, 0f), new Vector2(30f, _seatY));
-            _right = MakeBlaster(canvasGo.transform, "x3", 3, new Vector2(1f, 0f), new Vector2(-30f, _seatY));
+            _left = MakeGun("x2", 2, LeftX, dash.Root);
+            _right = MakeGun("x3", 3, RightX, dash.Root);
+            _cannon.Fired += OnFired;
             Refresh();
+            return true;
         }
 
-        // Body 392x252 and barrel 272x214 share one scale, like CannonSkin draws the middle cannon.
-        const float BodyW = 250f;   // smaller than the middle cannon, so the corners of the table stay clear
-        static float Scale => BodyW / 392f;
-
-        private Image MakeBlaster(Transform parent, string label, int mult, Vector2 anchor, Vector2 pos)
+        private Gun MakeGun(string name, int mult, float designX, RectTransform hudRoot)
         {
-            float bodyH = 252f * Scale;
-            var go = new GameObject("Blaster_" + label, typeof(RectTransform));
-            var rt = go.GetComponent<RectTransform>();
+            var g = new Gun();
+            g.Mult = mult;
+            g.DesignX = designX;
+
+            var root = new GameObject("SideCannon_" + name).transform;
+            root.SetParent(transform, false);
+            // barrel behind the body, same order as the middle cannon
+            g.Barrel = Piece("Barrel", "HUD/Cannon_Barrel", root, 9, out g.BarrelSr);
+            g.Body = Piece("Body", "HUD/Cannon_Body", root, 10, out g.BodySr);
+
+            // Tap area and plate live on the dashboard itself, so they line up with the art on any screen.
+            float w = 392f * Scale, h = 252f * Scale;
+            var hot = Design(hudRoot, "Tap_" + name, designX - w * 0.5f, PivotY - h * 0.5f, w, h);
+            var img = hot.gameObject.AddComponent<Image>();
+            img.color = new Color(1f, 1f, 1f, 0f);                          // invisible, but it swallows the tap so nothing fires
+            img.raycastTarget = true;
+            var btn = hot.gameObject.AddComponent<Button>();
+            btn.transition = Selectable.Transition.None;
+            btn.onClick.AddListener(delegate { Toggle(mult); });
+
+            g.Cost = Text(hudRoot, "Cost_" + name, designX - 130f, PivotY + PlateDrop, 260f, 46f, 34f);
+            g.Badge = Text(hudRoot, "Badge_" + name, designX - 130f, PivotY + PlateDrop + 40f, 260f, 34f, 24f);
+            return g;
+        }
+
+        private static Transform Piece(string name, string sprite, Transform parent, int order, out SpriteRenderer sr)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = Resources.Load<Sprite>(sprite);
+            sr.sortingOrder = order;
+            return go.transform;
+        }
+
+        /// <summary>A box placed in design pixels on the console grid (origin top-left), anchored to the bottom edge.</summary>
+        private static RectTransform Design(RectTransform parent, string name, float x, float y, float w, float h)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            var rt = (RectTransform)go.transform;
             rt.SetParent(parent, false);
-            rt.anchorMin = rt.anchorMax = anchor;
-            rt.pivot = new Vector2(anchor.x, 0f);
-            rt.anchoredPosition = pos;
-            rt.sizeDelta = new Vector2(BodyW, bodyH);
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 0f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.sizeDelta = new Vector2(w, h);
+            rt.anchoredPosition = new Vector2(x, CashWorldDashboard.RefH - y);
+            return rt;
+        }
 
-            // barrel first so it sits behind the body, pointing straight up out of it
-            var barrelGo = new GameObject("Barrel", typeof(RectTransform), typeof(Image));
-            var brt = barrelGo.GetComponent<RectTransform>();
-            brt.SetParent(rt, false);
-            brt.anchorMin = brt.anchorMax = new Vector2(0.5f, 1f);
-            brt.pivot = new Vector2(0.5f, 0f);
-            brt.sizeDelta = new Vector2(272f * Scale, 214f * Scale);
-            brt.anchoredPosition = new Vector2(0f, -0.38f * bodyH);   // most of the barrel tucked behind the body, like the middle cannon
-            var barrel = barrelGo.GetComponent<Image>();
-            barrel.sprite = Resources.Load<Sprite>("HUD/Cannon_Barrel");
-            barrel.raycastTarget = false;
+        private static TextMeshProUGUI Text(RectTransform parent, string name, float x, float y, float w, float h, float size)
+        {
+            var rt = Design(parent, name, x, y, w, h);
+            var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
+            t.alignment = TextAlignmentOptions.Center;
+            t.fontSize = size;
+            t.textWrappingMode = TextWrappingModes.NoWrap;
+            t.raycastTarget = false;
+            return t;
+        }
 
-            var bodyGo = new GameObject("Body", typeof(RectTransform), typeof(Image), typeof(Button));
-            var bort = bodyGo.GetComponent<RectTransform>();
-            bort.SetParent(rt, false);
-            bort.anchorMin = Vector2.zero; bort.anchorMax = Vector2.one;
-            bort.offsetMin = bort.offsetMax = Vector2.zero;
-            var body = bodyGo.GetComponent<Image>();
-            body.sprite = Resources.Load<Sprite>("HUD/Cannon_Body");
-            body.raycastTarget = true;
+        // ---------------- Live numbers ----------------
 
-            // multiplier label above the barrel, so the CASHWORLD plate stays visible like the middle cannon
-            var tGo = new GameObject("Label", typeof(RectTransform));
-            var trt = tGo.GetComponent<RectTransform>();
-            trt.SetParent(rt, false);
-            trt.anchorMin = trt.anchorMax = new Vector2(0.5f, 1f);
-            trt.pivot = new Vector2(0.5f, 0f);
-            trt.anchoredPosition = new Vector2(0f, 214f * Scale - 0.38f * bodyH + 4f);
-            trt.sizeDelta = new Vector2(200f, 70f);
-            var tmp = tGo.AddComponent<TextMeshProUGUI>();
-            tmp.alignment = TextAlignmentOptions.Center;
-            tmp.fontSize = 48f;
-            tmp.raycastTarget = false;
-            CasinoText.Apply(tmp, label, CasinoText.Style.Win, new Color(1f, 0.9f, 0.35f));
+        /// <summary>
+        /// Keeps each plate in step with the game: the cost of one shot from that cannon at the bet showing on the
+        /// console, and which cannon is firing. Called whenever the bet or the choice changes.
+        /// </summary>
+        private void Refresh()
+        {
+            RefreshGun(_left);
+            RefreshGun(_right);
+        }
 
-            bodyGo.GetComponent<Button>().onClick.AddListener(() => Toggle(mult));
-            return body;
+        private void RefreshGun(Gun g)
+        {
+            if (g == null || g.Cost == null) return;
+            int bet = GameManager.Instance != null ? GameManager.Instance.CurrentBet : 0;
+            bool on = _active == g.Mult;
+            if (g.ShownBet == bet && g.ShownOn == on) return;               // nothing changed: leave the text alone
+            g.ShownBet = bet;
+            g.ShownOn = on;
+
+            CasinoText.Apply(g.Cost, GalaxyRaidRules.Money((long)bet * g.Mult), CasinoText.Style.Win, on ? new Color(1f, 0.9f, 0.35f) : new Color(0.62f, 0.68f, 0.78f));
+            CasinoText.Apply(g.Badge, on ? "x" + g.Mult + " FIRING" : "x" + g.Mult + " SHOT",
+                             CasinoText.Style.Info, on ? new Color(1f, 0.82f, 0.25f) : new Color(0.55f, 0.62f, 0.72f));
+
+            // the chosen cannon lights up; the other sits dark, like a cannon that is not loaded
+            Color tint = on ? Color.white : new Color(0.55f, 0.6f, 0.7f);
+            if (g.BodySr != null) g.BodySr.color = tint;
+            if (g.BarrelSr != null) g.BarrelSr.color = tint;
         }
 
         private void Toggle(int mult)
@@ -184,28 +192,102 @@ namespace FishShooter.Gameplay
             _active = (_active == mult) ? 1 : mult;
             GameManager.ShotMultiplier = _active;
             SoundManager.Instance?.PlayBetChange();
-            if (_active != 1) WinBanner.Show("Multiplier", 0.9f, 0.45f, 0.6f);
             Refresh();
         }
 
-        private void Refresh()
+        // ---------------- Firing ----------------
+
+        private void OnFired()
         {
-            SetGlow(_left, _active == 2);
-            SetGlow(_right, _active == 3);
+            // the cannon that is firing kicks back; at x1 the two side cannons take turns backing up the middle one
+            Gun g = _active == 2 ? _left : _active == 3 ? _right : ((_nextGun++ & 1) == 0 ? _left : _right);
+            if (g != null) g.Kick = recoil;
         }
 
-        private void SetGlow(Image img, bool on)
+        /// <summary>
+        /// The side cannons join the shot: one of them sends its own lightning at the same target.
+        /// Visual only; the shot itself is the middle cannon's.
+        /// </summary>
+        public static void FireAlong(Vector3 target)
         {
-            if (img == null) return;
-            var c = on ? Color.white : new Color(0.72f, 0.74f, 0.85f, 1f);
-            img.color = c;
-            var root = img.rectTransform.parent as RectTransform;
-            if (root != null)
+            if (_instance == null || !_instance._built) return;
+            Gun g = _instance._active == 2 ? _instance._left
+                  : _instance._active == 3 ? _instance._right
+                  : ((_instance._nextGun & 1) == 0 ? _instance._left : _instance._right);
+            if (g == null) return;
+            ImpactFx.Lightning(g.Muzzle, target);
+        }
+
+        // ---------------- Draw ----------------
+
+        private void LateUpdate()
+        {
+            if (!_built)
             {
-                root.localScale = Vector3.one * (on ? 1.08f : 1f);
-                var b = root.Find("Barrel")?.GetComponent<Image>();
-                if (b != null) b.color = c;
+                _built = Build();
+                if (!_built) return;
             }
+            if (_cam == null) { _cam = Camera.main; if (_cam == null) return; }
+
+            Refresh();                                                      // cheap: only writes when a number changes
+
+            float s = CashWorldDashboard.FitScale;
+
+            // where the player is aiming, in screen pixels: both cannons turn toward the same point, from their own ends
+            Vector2 aimScreen = Vector2.zero;
+            bool hasAim = false;
+            Vector3 aimWorld;
+            if (_cannon != null && _cannon.TryGetAim(out aimWorld))
+            {
+                Vector3 a = _cam.WorldToScreenPoint(aimWorld);
+                aimScreen = new Vector2(a.x, a.y);
+                hasAim = true;
+            }
+
+            Draw(_left, s, aimScreen, hasAim);
+            Draw(_right, s, aimScreen, hasAim);
+        }
+
+        private void Draw(Gun g, float s, Vector2 aimScreen, bool hasAim)
+        {
+            if (g == null || g.Body == null) return;
+
+            // the pivot on screen, from the same design grid the console is drawn on
+            Vector2 pivotScreen = new Vector2(
+                Screen.width * 0.5f + (g.DesignX - CashWorldDashboard.RefW * 0.5f) * s,
+                (CashWorldDashboard.RefH - PivotY) * s);
+            Vector3 pivotWorld = ScreenToPlane(pivotScreen, depth);
+            float dist = Vector3.Distance(_cam.transform.position, pivotWorld);
+            float worldPerPixel = 2f * dist * Mathf.Tan(_cam.fieldOfView * 0.5f * Mathf.Deg2Rad) / Screen.height;
+            float scale = worldPerPixel * s * 100f * Scale;                 // 100 px per unit in the sprites
+
+            float target = g.Angle;
+            if (hasAim)
+            {
+                Vector2 d = aimScreen - pivotScreen;
+                if (d.sqrMagnitude > 4f) target = Mathf.Clamp(Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg, -maxAngle, maxAngle);
+            }
+            g.Angle = Mathf.LerpAngle(g.Angle, target, 1f - Mathf.Exp(-turnSpeed * Time.deltaTime));
+            g.Kick = Mathf.MoveTowards(g.Kick, 0f, Time.deltaTime * 60f);
+
+            Quaternion face = _cam.transform.rotation;
+            g.Body.position = pivotWorld;
+            g.Body.rotation = face;
+            g.Body.localScale = Vector3.one * scale;
+
+            Quaternion turn = face * Quaternion.Euler(0f, 0f, -g.Angle);
+            g.Barrel.rotation = turn;
+            g.Barrel.localScale = Vector3.one * scale;
+            g.Barrel.position = pivotWorld - (turn * Vector3.up) * (g.Kick / 100f * scale);
+            g.Muzzle = g.Barrel.position + (turn * Vector3.up) * (MuzzleUp / 100f * scale);
+        }
+
+        private Vector3 ScreenToPlane(Vector2 screen, float z)
+        {
+            Ray r = _cam.ScreenPointToRay(new Vector3(screen.x, screen.y, 0f));
+            var plane = new Plane(Vector3.forward, new Vector3(0f, 0f, z));
+            float t;
+            return plane.Raycast(r, out t) ? r.GetPoint(t) : r.GetPoint(20f);
         }
     }
 }

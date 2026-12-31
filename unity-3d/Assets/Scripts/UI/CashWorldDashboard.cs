@@ -21,6 +21,16 @@ namespace FishShooter.UI
         /// <summary>The one scale the dashboard and the cannon both use, for any screen shape (phone, tablet, desktop).</summary>
         public static float FitScale => Mathf.Min(Screen.width / RefW, Screen.height / RefH) * HudScale;
 
+        /// <summary>
+        /// A point on the dashboard's design grid (1672 x 941, origin top-left) in screen pixels.
+        /// Anything drawn outside this canvas uses it to line up with the console on any screen.
+        /// </summary>
+        public static Vector2 DesignToScreen(float x, float y)
+        {
+            float s = FitScale;
+            return new Vector2(Screen.width * 0.5f + (x - RefW * 0.5f) * s, (RefH - y) * s);
+        }
+
         public static CashWorldDashboard Instance { get; private set; }
         public RectTransform Root { get; private set; }
 

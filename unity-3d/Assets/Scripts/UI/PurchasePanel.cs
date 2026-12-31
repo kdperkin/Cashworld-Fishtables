@@ -92,8 +92,16 @@ namespace FishShooter.Gameplay
             if (_addButton != null)
             {
                 _addButton.SetActive(CashWorldServer.Online && !IsOpen);
-                // sits on the bottom bar's top edge, just right of the x2 cannon (which is seated there too)
-                if (MultiplierBlasters.BarTop > 0f) ((RectTransform)_addButton.transform).anchoredPosition = new Vector2(300f, MultiplierBlasters.BarTop + 14f);
+                // just above the bar, in the gap between the x2 side cannon and the middle one
+                var canvas = _root != null ? _root.GetComponent<Canvas>() : null;
+                if (canvas != null && canvas.scaleFactor > 0f)
+                {
+                    Vector2 p = FishShooter.UI.CashWorldDashboard.DesignToScreen(430f, 612f) / canvas.scaleFactor;
+                    var rt = (RectTransform)_addButton.transform;
+                    rt.anchorMin = rt.anchorMax = Vector2.zero;
+                    rt.pivot = new Vector2(0.5f, 0f);
+                    rt.anchoredPosition = p;
+                }
             }
             if (!CashWorldServer.Online) { _onlineFor = 0f; return; }
             _onlineFor += Time.unscaledDeltaTime;
