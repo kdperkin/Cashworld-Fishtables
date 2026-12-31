@@ -163,9 +163,31 @@ namespace FishShooter.Gameplay
                 for (int i = 0; i < ready.Length; i++)
                 {
                     var o = ready[i];
-                    Pill(_body, o.name, new Vector2(0.5f, 0.55f), new Vector2(0.5f, 0.5f), new Vector2(start + i * (w + gap), 0f), new Vector2(w, 80f), () => PickMethod(o));
+                    Pill(_body, o.name, new Vector2(0.5f, 0.55f), new Vector2(0.5f, 0.5f), new Vector2(start + i * (w + gap), 0f), new Vector2(w, 80f), () => { if (o.mode == "order" || o.mode == "checkout") PayByOrder(o); else PickMethod(o); });
                 }
                 Pill(_body, "BACK", new Vector2(0.5f, 0.1f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(200f, 64f), ShowAmounts);
+            });
+        }
+
+        // Cash App (cashtag + order code) and PayPal checkout. The link opens from its own button, so phones don't block it.
+        private void PayByOrder(CashWorldServer.LoadOption o)
+        {
+            bool paypal = o.mode == "checkout";
+            ClearBody();
+            _title.text = "Pay $" + _amount + " by " + o.name;
+            _message = Label(_body, "One moment...", 32f, new Vector2(0.5f, 0.7f), Vector2.zero, new Vector2(1040f, 170f));
+            Pill(_body, "BACK", new Vector2(0.5f, 0.1f), new Vector2(0.5f, 0.5f), new Vector2(-300f, 0f), new Vector2(220f, 64f), () => PickAmount(_amount));
+            var text = _message;
+            CashWorldServer.Instance.StartPayOrder(_amount, paypal, (order, err) =>
+            {
+                if (text == null) return;   // the player went back
+                if (err != null) { text.text = err; return; }
+                string url = paypal ? order.approveUrl : order.cashtagUrl;
+                text.text = paypal
+                    ? "Pay on PayPal, then come back here.\nYour balance updates by itself."
+                    : "Send $" + _amount + " to  " + order.cashtag + "\nPut this in the note:  " + order.note + "\nYour balance is added once we confirm it.";
+                Pill(_body, paypal ? "OPEN PAYPAL" : "OPEN CASH APP", new Vector2(0.5f, 0.1f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(320f, 64f), () => Application.OpenURL(url));
+                Pill(_body, "DONE", new Vector2(0.5f, 0.1f), new Vector2(0.5f, 0.5f), new Vector2(300f, 0f), new Vector2(220f, 64f), Close);
             });
         }
 

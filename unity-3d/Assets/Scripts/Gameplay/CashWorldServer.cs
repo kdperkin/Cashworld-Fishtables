@@ -265,16 +265,18 @@ namespace FishShooter.Gameplay
         // The player pays by Cash App / PayPal / Venmo / Apple Pay, then files a load request here.
         // Points are added only when the owner approves it in the admin (POST /api/admin/cashier/loads/:id/complete).
 
-        [Serializable] public class LoadOption { public string key; public string name; public string handle; public bool available; }
+        [Serializable] public class LoadOption { public string key; public string name; public string handle; public string mode; public bool available; }
         [Serializable] private class LoadOptionsBody { public LoadOption[] options; }
-        [Serializable] private class LoadBody { public int amount; public string method; public string senderHandle; }
+        [Serializable] private class LoadBody { public int amount; public string method; public string senderHandle; public string game = "galaxy-raid"; }
+        /// <summary>Cash App: cashtag, cashtagUrl, note. PayPal: approveUrl.</summary>
+        [Serializable] public class PayOrder { public string cashtag; public string cashtagUrl; public string note; public string approveUrl; }
 
         public void LoadOptions(Action<LoadOption[], string> done) => StartCoroutine(LoadOptionsRoutine(done));
 
         private IEnumerator LoadOptionsRoutine(Action<LoadOption[], string> done)
         {
             if (!IsLoggedIn) { done?.Invoke(null, "Sign in to add money."); yield break; }
-            using (var req = UnityWebRequest.Get(baseUrl + "/api/cashier/load-options"))
+            using (var req = UnityWebRequest.Get(baseUrl + "/api/cashier/load-options?checkout=1"))
             {
                 req.SetRequestHeader("Authorization", "Bearer " + AccessToken);
                 req.timeout = 10;
@@ -297,6 +299,21 @@ namespace FishShooter.Gameplay
             {
                 yield return req.SendWebRequest();
                 done?.Invoke(req.result == UnityWebRequest.Result.Success ? null : ErrorText(req));
+            }
+        }
+
+        /// <summary>Starts a Cash App order or a PayPal checkout. done(order, error).</summary>
+        public void StartPayOrder(int amount, bool paypal, Action<PayOrder, string> done) => StartCoroutine(PayOrderRoutine(amount, paypal, done));
+
+        private IEnumerator PayOrderRoutine(int amount, bool paypal, Action<PayOrder, string> done)
+        {
+            if (!IsLoggedIn) { done?.Invoke(null, "Sign in to add money."); yield break; }
+            string json = JsonUtility.ToJson(new LoadBody { amount = amount });
+            using (var req = Post(paypal ? "/api/cashier/paypal/order" : "/api/cashier/cashapp/order", json, AccessToken))
+            {
+                yield return req.SendWebRequest();
+                if (req.result != UnityWebRequest.Result.Success) { done?.Invoke(null, ErrorText(req)); yield break; }
+                done?.Invoke(JsonUtility.FromJson<PayOrder>(req.downloadHandler.text), null);
             }
         }
 
