@@ -200,8 +200,8 @@ namespace FishShooter.Gameplay
 
         /// <summary>Bosses fall at least 1 shot in 50. What a rarer one gains in chance it gives up in prize. Same as the server (rules.js aimedCatch).</summary>
         public const float BigMinChance = 0.02f;
-        /// <summary>The least a big character pays, as a share of its full prize (limits.js PAY.floor).</summary>
-        public const float BigPayFloor = 0.6f;
+        /// <summary>The least a big character pays, as a share of its full prize (limits.js PAY.big).</summary>
+        public const float BigPayFloor = 0.12f;
 
         /// <summary>Set by the server: the share of their full prize big characters pay right now (the pace).</summary>
         public static float ServerPayScale = 1f;
