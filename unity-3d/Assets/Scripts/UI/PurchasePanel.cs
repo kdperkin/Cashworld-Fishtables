@@ -96,10 +96,13 @@ namespace FishShooter.Gameplay
                 var canvas = _root != null ? _root.GetComponent<Canvas>() : null;
                 if (canvas != null && canvas.scaleFactor > 0f)
                 {
-                    Vector2 p = FishShooter.UI.CashWorldDashboard.DesignToScreen(430f, 612f) / canvas.scaleFactor;
+                    Vector2 p = FishShooter.UI.CashWorldDashboard.DesignToScreen(526f, 699f) / canvas.scaleFactor;
+                    // sized with the dashboard, so it fits the gap and never covers a cannon
+                    float unit = (FishShooter.UI.CashWorldDashboard.DesignToScreen(1f, 0f).x - FishShooter.UI.CashWorldDashboard.DesignToScreen(0f, 0f).x) / canvas.scaleFactor;
                     var rt = (RectTransform)_addButton.transform;
                     rt.anchorMin = rt.anchorMax = Vector2.zero;
                     rt.pivot = new Vector2(0.5f, 0f);
+                    rt.localScale = Vector3.one * (218f * unit / 260f);
                     rt.anchoredPosition = p;
                 }
             }
