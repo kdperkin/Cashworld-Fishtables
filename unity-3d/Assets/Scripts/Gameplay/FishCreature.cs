@@ -107,8 +107,7 @@ namespace FishShooter.Gameplay
             _tag.alignment = TextAlignmentOptions.Center;
             _tag.fontSize = 7.5f;   // a little bigger so values read during busy moments
             _tag.textWrappingMode = TextWrappingModes.NoWrap;
-            _tagText = Def.IsSpecial ? "BONUS" : ValueText();
-            CasinoText.Apply(_tag, _tagText, CasinoText.Style.Tag, Def.Glow);
+            CasinoText.Apply(_tag, Def.IsSpecial ? "BONUS" : ValueText(Def), CasinoText.Style.Tag, Def.Glow);
 
             // Place the label just above the top of the model (in local units)
             float topLocal = 1.5f;
@@ -126,29 +125,15 @@ namespace FishShooter.Gameplay
             go.transform.localPosition = new Vector3(0f, topLocal, 0f);
         }
 
-        private string _tagText;
-        private float _nextTagCheck;
-
-        /// <summary>What this character pays right now, in bets. It follows the pace, so the number shown is the number paid.</summary>
-        private string ValueText()
+        private static string ValueText(CharacterDef d)
         {
-            int bet = GameManager.Instance != null ? GameManager.Instance.EffectiveBet : 100;
-            float share = GalaxyRaidRules.PayShare(Def, Variant, bet);
-            float cap = GalaxyRaidRules.CatchCapCents(Def) / (float)Mathf.Max(1, bet);   // no catch pays more than this, before the share
-            int lo = Mathf.Max(1, Mathf.RoundToInt(Mathf.Min(cap, Def.MinPoints(GalaxyRaidRules.Odds)) * share));
-            int hi = Mathf.Max(1, Mathf.RoundToInt(Mathf.Min(cap, Def.MaxPoints(GalaxyRaidRules.Odds)) * share));
+            int lo = d.MinPoints(GalaxyRaidRules.Odds), hi = d.MaxPoints(GalaxyRaidRules.Odds);
             return hi > lo ? $"x{lo}-{hi}" : $"x{lo}";
         }
 
         private void LateUpdate()
         {
             if (_tag == null || !_tag.gameObject.activeSelf) return;
-            if (Def != null && !Def.IsSpecial && Time.time >= _nextTagCheck)
-            {
-                _nextTagCheck = Time.time + 0.5f;
-                string now = ValueText();
-                if (now != _tagText) { _tagText = now; _tag.text = now; }
-            }
             var cam = Camera.main;
             if (cam != null) _tag.transform.rotation = cam.transform.rotation;   // always readable
             // Keep the label the same size on screen even though the fish itself is scaled
@@ -282,7 +267,6 @@ namespace FishShooter.Gameplay
             {
                 win = (long)points * Mathf.Max(1, bet) * Mathf.Max(1, multiplier) * awaken;
                 win = System.Math.Min(win, GalaxyRaidRules.CatchCapCents(Def));
-                if (source == CaptureSource.Player) win = (long)(win * GalaxyRaidRules.PayShare(Def, Variant, bet));   // the pace lowers what big ones pay
                 if (win > 0) GameManager.Instance?.AddWinnings(win, this);
             }
             PayoutPop.Show(transform.position, win, bet, IsBoss);

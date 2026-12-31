@@ -94,31 +94,13 @@ namespace FishShooter.Gameplay
             done?.Invoke(true);
         }
 
-        [Serializable] private class ConfigResponse { public double payScale = 1; }
-
-        /// <summary>Asks what big characters pay right now, so their tags are right before the first shot.</summary>
-        private IEnumerator PayScaleRoutine()
-        {
-            using (var req = UnityWebRequest.Get(baseUrl + "/api/galaxy/config"))
-            {
-                req.SetRequestHeader("Authorization", "Bearer " + AccessToken);
-                req.timeout = 10;
-                yield return req.SendWebRequest();
-                if (req.result != UnityWebRequest.Result.Success) yield break;
-                var c = JsonUtility.FromJson<ConfigResponse>(req.downloadHandler.text);
-                if (c != null && c.payScale > 0) GalaxyRaidRules.ServerPayScale = Mathf.Clamp01((float)c.payScale);
-            }
-        }
-
         private IEnumerator BalancePoll()
         {
             var wait = new WaitForSeconds(5f);
-            float nextPay = 0f;
             while (true)
             {
                 yield return wait;
-                if (!IsLoggedIn) { nextPay = 0f; continue; }
-                if (Time.unscaledTime >= nextPay) { nextPay = Time.unscaledTime + 30f; yield return StartCoroutine(PayScaleRoutine()); }
+                if (!IsLoggedIn) continue;
                 using (var req = UnityWebRequest.Get(baseUrl + "/api/cashier/me"))
                 {
                     req.SetRequestHeader("Authorization", "Bearer " + AccessToken);
@@ -166,7 +148,6 @@ namespace FishShooter.Gameplay
             public bool duplicate;
             public double awaken;
             public string mode;
-            public double payScale = 1;  // share of their full prize big characters pay right now (the pace)
             public double playerWonToday;
             public double playerDailyCap;
             public double queueSeconds;
@@ -253,7 +234,6 @@ namespace FishShooter.Gameplay
                 var res = JsonUtility.FromJson<ShotResult>(req.downloadHandler.text);
                 if (res == null) res = new ShotResult { shotId = shotId, error = "Bad response." };
                 if (res.error == null && res.balance >= 0) Points = (long)res.balance;
-                if (res.error == null && !res.duplicate && res.payScale > 0) GalaxyRaidRules.ServerPayScale = Mathf.Clamp01((float)res.payScale);
                 done?.Invoke(res);
             }
         }
