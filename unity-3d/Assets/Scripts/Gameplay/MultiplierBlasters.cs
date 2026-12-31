@@ -49,7 +49,7 @@ namespace FishShooter.Gameplay
         private System.Collections.IEnumerator Recoil(RectTransform root)
         {
             if (root == null) yield break;
-            Vector2 home = root.anchoredPosition;
+            Vector2 home = new Vector2(root.anchoredPosition.x, _seatY);   // always settle back on the seat, even if the bar moved mid-recoil
             for (float t = 0; t < 0.12f; t += Time.unscaledDeltaTime)
             {
                 root.anchoredPosition = home + Vector2.down * 14f * (1f - t / 0.12f);
@@ -70,26 +70,63 @@ namespace FishShooter.Gameplay
             GameManager.ShotMultiplier = 1;
         }
 
+        // ---------- Seating on the bottom bar ----------
+        // The cannons sit just above the top edge of the bottom bar (the HUD console), so they never cover it.
+        // The bar's height changes with the screen shape, so its top edge is measured, not assumed.
+        private Canvas _canvas;
+        private RectTransform _console;
+        private readonly Vector3[] _corners = new Vector3[4];
+        private float _seatY = 18f;
+
+        /// <summary>Height of the bottom bar's top edge, in this canvas's units (1920x1080 reference). 0 until it is known.</summary>
+        public static float BarTop { get; private set; }
+
+        private void LateUpdate()
+        {
+            if (_left == null || _right == null || _canvas == null) return;
+            if (_console == null)
+            {
+                var dash = FishShooter.UI.CashWorldDashboard.Instance;
+                if (dash == null || dash.Root == null) return;
+                foreach (var rt in dash.Root.GetComponentsInChildren<RectTransform>(true))
+                    if (rt.name == "Console") { _console = rt; break; }
+                if (_console == null) return;
+            }
+            _console.GetWorldCorners(_corners);                                  // overlay canvas: these are screen pixels
+            float top = _corners[1].y / Mathf.Max(0.01f, _canvas.scaleFactor);   // into this canvas's units
+            if (top <= 0f || Mathf.Abs(top + 6f - _seatY) < 0.5f) return;
+            BarTop = top;
+            _seatY = top + 6f;
+            Seat(_left); Seat(_right);
+        }
+
+        private void Seat(Image body)
+        {
+            var root = body.rectTransform.parent as RectTransform;
+            if (root != null) root.anchoredPosition = new Vector2(root.anchoredPosition.x, _seatY);
+        }
+
         private void Build()
         {
             var canvasGo = new GameObject("MultBlasterCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             DontDestroyOnLoad(canvasGo);
             var canvas = canvasGo.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 45;   // over the ends of the HUD console (40), below pop-ups (50)
+            canvas.sortingOrder = 45;   // above the HUD console (40), below pop-ups (50)
+            _canvas = canvas;
             var scaler = canvasGo.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
             scaler.matchWidthOrHeight = 0.5f;
 
-            // One at each bottom corner, the same size and look as the middle SPACE BLASTER.
-            _left = MakeBlaster(canvasGo.transform, "x2", 2, new Vector2(0f, 0f), new Vector2(30f, 18f));
-            _right = MakeBlaster(canvasGo.transform, "x3", 3, new Vector2(1f, 0f), new Vector2(-30f, 18f));
+            // One at each bottom corner, seated on top of the bottom bar (see LateUpdate), never over it.
+            _left = MakeBlaster(canvasGo.transform, "x2", 2, new Vector2(0f, 0f), new Vector2(30f, _seatY));
+            _right = MakeBlaster(canvasGo.transform, "x3", 3, new Vector2(1f, 0f), new Vector2(-30f, _seatY));
             Refresh();
         }
 
         // Body 392x252 and barrel 272x214 share one scale, like CannonSkin draws the middle cannon.
-        const float BodyW = 330f;
+        const float BodyW = 250f;   // smaller than the middle cannon, so the corners of the table stay clear
         static float Scale => BodyW / 392f;
 
         private Image MakeBlaster(Transform parent, string label, int mult, Vector2 anchor, Vector2 pos)

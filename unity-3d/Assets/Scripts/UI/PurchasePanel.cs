@@ -89,7 +89,12 @@ namespace FishShooter.Gameplay
 
         private void Update()
         {
-            if (_addButton != null) _addButton.SetActive(CashWorldServer.Online && !IsOpen);
+            if (_addButton != null)
+            {
+                _addButton.SetActive(CashWorldServer.Online && !IsOpen);
+                // sits on the bottom bar's top edge, just right of the x2 cannon (which is seated there too)
+                if (MultiplierBlasters.BarTop > 0f) ((RectTransform)_addButton.transform).anchoredPosition = new Vector2(300f, MultiplierBlasters.BarTop + 14f);
+            }
             if (!CashWorldServer.Online) { _onlineFor = 0f; return; }
             _onlineFor += Time.unscaledDeltaTime;
             if (_onlineFor < 4f) return;            // give the balance time to load after sign-in
