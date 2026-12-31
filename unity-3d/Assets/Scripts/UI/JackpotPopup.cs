@@ -35,16 +35,16 @@ namespace FishShooter.Gameplay
 
         private static readonly SceneDef[] Defs =
         {
-            new SceneDef { Cast = new[] { "Astronaut" }, Boom = 1.0f, Height = 4.0f, Y = -0.15f, Yaw = 0f,
+            new SceneDef { Cast = new[] { "Astronaut" }, Boom = 1.0f, Height = 4.0f, Y = -0.25f, Yaw = 90f,
                 Inner = new Color(0.42f, 0.16f, 0.85f), Outer = new Color(0.03f, 0.01f, 0.14f), RayA = new Color(0.45f, 0.75f, 1f, 0.55f), RayB = new Color(1f, 0.35f, 0.95f, 0.4f), Rim = new Color(0.4f, 0.7f, 1f) },
-            new SceneDef { Cast = new[] { "NeptunesGoldenDominion", "EmperorStarCrab" }, Boom = 1.1f, Height = 4.5f, Y = -0.1f, Yaw = 0f,
+            new SceneDef { Cast = new[] { "NeptunesGoldenDominion", "EmperorStarCrab" }, Boom = 1.1f, Height = 4.4f, Y = -0.25f, Yaw = 180f,
                 Inner = new Color(0.05f, 0.55f, 0.62f), Outer = new Color(0.0f, 0.05f, 0.16f), RayA = new Color(1f, 0.85f, 0.35f, 0.6f), RayB = new Color(0.35f, 1f, 0.9f, 0.35f), Rim = new Color(1f, 0.75f, 0.25f) },
-            new SceneDef { Cast = new[] { "RegalTideOtter", "NeonTreasureMermaid" }, Boom = 2.15f, Height = 3.7f, Y = -0.95f, Yaw = 0f,
+            new SceneDef { Cast = new[] { "RegalTideOtter", "NeonTreasureMermaid" }, Boom = 2.15f, Height = 3.5f, Y = -1.05f, Yaw = 205f,
                 Inner = new Color(0.85f, 0.10f, 0.28f), Outer = new Color(0.16f, 0.0f, 0.08f), RayA = new Color(1f, 0.8f, 0.3f, 0.55f), RayB = new Color(1f, 0.35f, 0.5f, 0.4f), Rim = new Color(1f, 0.4f, 0.7f) },
         };
 
         private class Money { public Transform T; public GameObject Go; public Vector3 V, Spin; public bool Bill, On; public float Seed; }
-        private class Letter { public TextMeshProUGUI T; public float X, W, Punch; public char C; }
+        private class Letter { public TextMeshProUGUI T; public Image Art; public RectTransform Rt; public float X, W, DY, Punch; public char C; }
         private class Pop { public TextMeshProUGUI T; public float Age = 9f; public Vector2 From, To; }
 
         private static JackpotPopup _instance;
@@ -188,9 +188,9 @@ namespace FishShooter.Gameplay
             _cam.allowHDR = false;
             _cam.depth = -20;
 
-            _key = Lamp(s, new Vector3(2.5f, 3.5f, -6f), new Color(1f, 0.95f, 0.85f), 7f);
-            _rimA = Lamp(s, new Vector3(-4.5f, 1.5f, 1.2f), Color.white, 9f);
-            _rimB = Lamp(s, new Vector3(4.5f, 1.5f, 1.2f), Color.white, 9f);
+            _key = Lamp(s, new Vector3(2.5f, 3.5f, -6f), new Color(1f, 0.95f, 0.85f), 2.2f);
+            _rimA = Lamp(s, new Vector3(-4.5f, 1.5f, 1.2f), Color.white, 2.2f);
+            _rimB = Lamp(s, new Vector3(4.5f, 1.5f, 1.2f), Color.white, 2.2f);
 
             _bg = Flat(s, "Backdrop", null, 6f, -50);
             var rays = Art("Rays");
@@ -287,11 +287,13 @@ namespace FishShooter.Gameplay
 
         private void BuildReels(Transform parent)
         {
-            var gold = GalaxyFx.CoinMaterial;
+            var gold = PictureMat(null, 0f);
+            gold.SetColor("_BaseColor", new Color(0.95f, 0.50f, 0.06f)); gold.SetColor("_EmissionColor", new Color(0.30f, 0.13f, 0.01f)); gold.SetFloat("_Smoothness", 0.7f);
             for (int i = 0; i < 3; i++)
             {
                 float x = (i - 1) * 2.12f;
                 _reels[i] = PictureMat("Reel", 0.92f);
+                if (_reels[i].GetTexture("_BaseMap") != null) _reels[i].GetTexture("_BaseMap").wrapMode = TextureWrapMode.Repeat;   // the strip goes round and round
                 _reels[i].SetTextureScale("_BaseMap", new Vector2(1f, 0.34f));
                 var q = Prop(parent, "Reel", CasinoFx.Quad, _reels[i]);
                 q.transform.localPosition = new Vector3(x, 0f, 0f);
@@ -352,8 +354,8 @@ namespace FishShooter.Gameplay
             _group.alpha = 1f;
             Canvas.ForceUpdateCanvases();
             PlaceBulbs();
-            Letters(_title, _titleText, true, 190f, 0.90f);
-            Letters(_amount, GalaxyRaidRules.Money(cents), false, 230f, 0.90f);
+            TitleLetters(_titleText, 250f, 0.92f);
+            Letters(_amount, GalaxyRaidRules.Money(cents), 230f, 0.90f);
             SetAmount(0);
             Animate(0f);
             IsOpen = true;
@@ -371,7 +373,7 @@ namespace FishShooter.Gameplay
         private void AddMore(long cents)
         {
             _cents += cents;
-            Letters(_amount, GalaxyRaidRules.Money(_cents), false, 230f, 0.90f);
+            Letters(_amount, GalaxyRaidRules.Money(_cents), 230f, 0.90f);
             if (_ended) { _ended = false; Finish(); } else SetAmount(_shown);
         }
 
@@ -524,7 +526,7 @@ namespace FishShooter.Gameplay
             _throwPunch = Mathf.MoveTowards(_throwPunch, 0f, dt * 2.6f);
             _slam = Mathf.MoveTowards(_slam, 0f, dt * 2.8f);
             _shaker.anchoredPosition = _shake <= 0f ? Vector2.zero : new Vector2(Mathf.Sin(_t * 91f), Mathf.Cos(_t * 77f)) * _shake * 0.7f;
-            var fc = _flash.color; fc.a = Mathf.MoveTowards(fc.a, 0f, dt * 2.6f); _flash.color = fc;
+            var fc = _flash.color; fc.a = Mathf.MoveTowards(fc.a, 0f, dt * 4.5f); _flash.color = fc;
 
             // light show
             float lit = Mathf.Clamp01(a / 0.25f);
@@ -583,10 +585,10 @@ namespace FishShooter.Gameplay
                 float k = (a - 0.05f - i * 0.055f) / 0.34f;
                 float s = k <= 0f ? 0f : k >= 1f ? 1f : Mathf.LerpUnclamped(3.4f, 1f, Back(k));
                 float wave = a > 1.4f ? Mathf.Sin(_t * 5f - i * 0.55f) : 0f;
-                l.T.rectTransform.localScale = Vector3.one * Mathf.Max(0f, s * (1f + 0.05f * wave));
-                l.T.rectTransform.anchoredPosition = new Vector2(l.X, -150f + wave * 11f);
-                l.T.rectTransform.localRotation = Quaternion.Euler(0f, 0f, k > 0f && k < 1f ? (1f - k) * (i % 2 == 0 ? 35f : -35f) : wave * 2.5f);
-                l.T.alpha = Mathf.Clamp01(k * 3f);
+                l.Rt.localScale = Vector3.one * Mathf.Max(0f, s * (1f + 0.05f * wave));
+                l.Rt.anchoredPosition = new Vector2(l.X, -165f + l.DY + wave * 11f);
+                l.Rt.localRotation = Quaternion.Euler(0f, 0f, k > 0f && k < 1f ? (1f - k) * (i % 2 == 0 ? 35f : -35f) : wave * 2.5f);
+                if (l.Art != null) l.Art.color = new Color(1f, 1f, 1f, Mathf.Clamp01(k * 3f)); else l.T.alpha = Mathf.Clamp01(k * 3f);
             }
             float mk = Mathf.Clamp01((_t - _moveAt) / (ThrowEvery * 0.8f));
             if (!_ended) SetAmount(_from + (long)((_to - _from) * (double)(1f - (1f - mk) * (1f - mk))));
@@ -597,7 +599,7 @@ namespace FishShooter.Gameplay
                 l.Punch = Mathf.MoveTowards(l.Punch, 0f, dt * 5f);
                 float s = show * (1f + 0.28f * l.Punch + beat) * (1f + 0.9f * _slam * _slam);
                 l.T.rectTransform.localScale = Vector3.one * s;
-                l.T.rectTransform.anchoredPosition = new Vector2(l.X * (1f + 0.9f * _slam * _slam), 205f + 22f * l.Punch);
+                l.T.rectTransform.anchoredPosition = new Vector2(l.X * show * (1f + 0.9f * _slam * _slam), 205f + 22f * l.Punch);
             }
             foreach (var p in _pops)
             {
@@ -624,6 +626,7 @@ namespace FishShooter.Gameplay
                 rt.localRotation = Quaternion.Euler(0f, 0f, k * 50f);
                 _sparkles[i].color = new Color(1f, 0.97f, 0.8f, a > 0.4f ? s : 0f);
             }
+            if (_bulbRoom != _root.rect.size) PlaceBulbs();
             int step = Mathf.FloorToInt(_t * (_ended ? 14f : 9f));
             if (step != _bulbStep)
             {
@@ -660,7 +663,7 @@ namespace FishShooter.Gameplay
         private void Reels(float a)
         {
             float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(a / 0.5f));
-            _props[2].localPosition = new Vector3(0f, Mathf.Lerp(0f, 0.75f, k), Mathf.Lerp(0.5f, 2f, k));
+            _props[2].localPosition = new Vector3(0f, Mathf.Lerp(0f, 0.95f, k), Mathf.Lerp(0.5f, 2f, k));
             _props[2].localScale = Vector3.one * (1f + (_ended ? 0.02f * Mathf.Sin(_t * 9f) : 0f));
             for (int i = 0; i < 3; i++)
             {
@@ -710,10 +713,60 @@ namespace FishShooter.Gameplay
 
         // ==================================================================== words
 
-        /// <summary>One text object per letter, laid out on a line that always fits the screen.</summary>
-        private void Letters(List<Letter> list, string text, bool alphabet, float size, float share)
+        private static readonly Dictionary<char, Sprite> LetterArt = new Dictionary<char, Sprite>();
+
+        /// <summary>
+        /// The title in the CashWorld Casino Alphabet, one picture per letter so each can slam in on its own.
+        /// Cut straight from the alphabet sheet with its own spacing. A letter the alphabet lacks uses the title font.
+        /// </summary>
+        private void TitleLetters(string text, float size, float share)
         {
-            while (list.Count < text.Length) list.Add(new Letter { T = Label(_shaker, alphabet ? "TitleLetter" : "AmountDigit", size) });
+            foreach (var old in _title) Destroy(old.Rt.gameObject);
+            _title.Clear();
+            var sheet = CashWorldLetters.Asset;
+            float px = sheet != null ? size / Mathf.Max(1f, sheet.faceInfo.pointSize) : 1f, pen = 0f;
+            foreach (char c in text)
+            {
+                var l = new Letter { C = c };
+                TMP_SpriteCharacter ch = null;
+                if (sheet != null && c != ' ') foreach (var x in sheet.spriteCharacterTable) if (x != null && x.name == c.ToString()) { ch = x; break; }
+                if (ch != null && ch.glyph != null && sheet.spriteSheet is Texture2D tex)
+                {
+                    var g = ch.glyph.glyphRect; var m = ch.glyph.metrics;
+                    float cut = tex.width / 2048f;      // the positions are for the full-size sheet, whatever size this platform loads
+                    if (!LetterArt.TryGetValue(c, out var sp) || sp == null)
+                        LetterArt[c] = sp = Sprite.Create(tex, new Rect(g.x * cut, g.y * cut, g.width * cut, g.height * cut), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+                    l.Art = Img(_shaker, "TitleLetter", sp, Color.white);
+                    l.Rt = l.Art.rectTransform;
+                    l.Rt.sizeDelta = new Vector2(g.width, g.height) * px;
+                    l.X = pen + (m.horizontalBearingX + g.width * 0.5f) * px;
+                    l.DY = (m.horizontalBearingY - g.height * 0.5f) * px - size * 0.36f;
+                    l.W = m.horizontalAdvance * px;
+                }
+                else
+                {
+                    l.T = Label(_shaker, "TitleLetter", size * 0.8f);
+                    CasinoText.Apply(l.T, c.ToString(), CasinoText.Style.Title);
+                    l.Rt = l.T.rectTransform;
+                    l.W = c == ' ' ? size * 0.32f : l.T.GetPreferredValues().x;
+                    l.X = pen + l.W * 0.5f;
+                }
+                l.Rt.anchorMin = l.Rt.anchorMax = new Vector2(0.5f, 1f);
+                pen += l.W;
+                _title.Add(l);
+            }
+            float fit = Mathf.Min(1f, _root.rect.width * share / Mathf.Max(1f, pen));
+            foreach (var l in _title)
+            {
+                l.X = (l.X - pen * 0.5f) * fit; l.DY *= fit;
+                if (l.Art != null) l.Rt.sizeDelta *= fit; else l.T.fontSize *= fit;
+            }
+        }
+
+        /// <summary>One text object per letter, laid out on a line that always fits the screen.</summary>
+        private void Letters(List<Letter> list, string text, float size, float share)
+        {
+            while (list.Count < text.Length) list.Add(new Letter { T = Label(_shaker, "AmountDigit", size) });
             float total = 0f, digit = 0f;
             for (int i = 0; i < list.Count; i++)
             {
@@ -722,9 +775,9 @@ namespace FishShooter.Gameplay
                 l.T.gameObject.SetActive(used);
                 if (!used) continue;
                 l.T.fontSize = size; l.C = text[i]; l.Punch = 0f;
-                l.T.rectTransform.anchorMin = l.T.rectTransform.anchorMax = new Vector2(0.5f, alphabet ? 1f : 0f);
+                l.T.rectTransform.anchorMin = l.T.rectTransform.anchorMax = new Vector2(0.5f, 0f);
                 string s = text[i].ToString();
-                if (alphabet) CasinoText.ApplyAlphabet(l.T, s, CasinoText.Style.Title, 0f); else CasinoText.Apply(l.T, s, CasinoText.Style.Win);
+                CasinoText.Apply(l.T, s, CasinoText.Style.Win);
                 if (text[i] == ' ') l.W = size * 0.42f;
                 else
                 {
@@ -733,7 +786,7 @@ namespace FishShooter.Gameplay
                     if (char.IsDigit(text[i])) digit = Mathf.Max(digit, l.W);
                 }
             }
-            if (!alphabet && digit > 0f) for (int i = 0; i < text.Length; i++) if (char.IsDigit(text[i])) list[i].W = digit * 1.04f;   // digits never jiggle as they roll
+            if (digit > 0f) for (int i = 0; i < text.Length; i++) if (char.IsDigit(text[i])) list[i].W = digit * 1.04f;   // digits never jiggle as they roll
             for (int i = 0; i < text.Length; i++) total += list[i].W;
             float fit = Mathf.Min(1f, _root.rect.width * share / Mathf.Max(1f, total)), x = -total * fit * 0.5f;
             for (int i = 0; i < text.Length; i++)
@@ -762,8 +815,10 @@ namespace FishShooter.Gameplay
             }
         }
 
+        private Vector2 _bulbRoom;
         private void PlaceBulbs()
         {
+            _bulbRoom = _root.rect.size;
             float w = _root.rect.width - 44f, h = _root.rect.height - 44f, len = 2f * (w + h);
             for (int i = 0; i < _bulbs.Count; i++)
             {
@@ -884,7 +939,7 @@ namespace FishShooter.Gameplay
         /// <summary>A picture that lights itself, so it is bright and readable whatever the lamps do.</summary>
         private static Material PictureMat(string art, float glow)
         {
-            var tex = Resources.Load<Texture2D>("Jackpot/" + art);
+            var tex = art == null ? null : Resources.Load<Texture2D>("Jackpot/" + art);
             var m = RuntimeMaterials.New("GlowLit", "Universal Render Pipeline/Lit");
             m.SetTexture("_BaseMap", tex); m.SetTexture("_EmissionMap", tex);
             m.SetColor("_BaseColor", Color.black);
@@ -998,6 +1053,8 @@ namespace FishShooter.Gameplay
             var canvas = _instance._canvasGo.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = uiCam; canvas.planeDistance = 5f;
             uiCam.targetTexture = to;
+            Canvas.ForceUpdateCanvases();
+            _instance.PlaceBulbs();
             Canvas.ForceUpdateCanvases();
             _instance._cam.Render();
             uiCam.Render();
