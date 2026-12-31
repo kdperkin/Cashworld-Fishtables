@@ -43,6 +43,13 @@ namespace FishShooter.EditorTools
             JackpotPopup.Show("GRAND JACKPOT", 125000);   // shows $1,250.00; a picture only, nothing is paid
         }
 
+        [MenuItem("CashWorld/Test/Film Jackpot Scenes")]
+        private static void FilmJackpots()
+        {
+            if (!Application.isPlaying) { Debug.Log("Press Play first."); return; }
+            PreviewKeys.Film();
+        }
+
         [MenuItem("CashWorld/Test/Purchase Panel")]
         private static void TestPurchase()
         {

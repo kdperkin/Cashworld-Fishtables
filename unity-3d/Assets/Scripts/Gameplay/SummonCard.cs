@@ -103,7 +103,7 @@ namespace FishShooter.Gameplay
             ArcadeFx.GoldScreenFlash(0.8f);
             GalaxyFx.CoinBurst(transform.position, 16);
             FishShooter.Audio.SoundManager.Instance?.PlayImported("Treasure/Treasure_Unlock");
-            FishShooter.Audio.SoundManager.Instance?.PlayAnnouncer();
+            FishShooter.Audio.SoundManager.Instance?.Say("Bonus_Round");
             RaidBanner.Warn("BOSS SUMMONED", new Color(1f, 0.8f, 0.3f));
             FishSpawner.Instance?.SpawnBoss();
             Destroy(gameObject, 0.05f);

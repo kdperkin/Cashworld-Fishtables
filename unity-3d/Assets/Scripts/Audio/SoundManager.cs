@@ -155,6 +155,7 @@ namespace FishShooter.Audio
         // Boss entrance: the reels spin up like a drum roll.
         public void PlayBossEntrance(string speciesName)
         {
+            Say("Boss_Approaching", false, 0.7f);
             // each boss species has its own entrance roar (no slot-reel clicking)
             string file = BossFileName(speciesName);
             if (file == "Orbit_Dolphin") return;   // owner removed the Orbit Dolphin entrance sound
@@ -310,10 +311,12 @@ namespace FishShooter.Audio
                 case 2:
                     PlaySlot("07_Coins_Into_Metal_Tray", 1f);
                     PlayImported("Treasure/Gold_Burst", 1f);
+                    Say("Big_Win", false, 0.25f);
                     break;
                 case 3:
                     PlaySlot("11_Arcade_Win_Jingle", 1f);
                     PlaySlot("08_Coin_Shower", 0.9f);
+                    Say("Mega_Win", true, 0.25f);
                     break;
                 case 4:
                 case 5:
@@ -326,14 +329,25 @@ namespace FishShooter.Audio
             }
         }
 
-        // Female announcer voice line (Assets/Resources/Audio/Announcer/CashWorld_Female_Announcer).
-        // Played only for big moments (boss treasure bonus, summon card), never on ordinary hits.
-        private float _announcerNext;
-        public void PlayAnnouncer(string clipName = "CashWorld_Female_Announcer")
+        // ---------- The announcer (Assets/Resources/Audio/Announcer, one file per line) ----------
+        // Welcome, Get_Ready, Boss_Approaching, Bonus_Round, Blaster_Upgraded, Big_Win, Mega_Win,
+        // Jackpot, Jackpot_Minor/Major/Grand/Mega, Winner_1..3 (also Select_Blaster, Start_Round, Round_Complete).
+        // She has her own channel, so other sounds never bend or cut her voice, and the music drops while she talks.
+        private AudioSource _voice;
+        private float _voiceFree;
+
+        /// <summary>Says a line. An important line (a jackpot) cuts in; any other waits its turn or is skipped.</summary>
+        public bool Say(string line, bool important = false, float delay = 0f)
         {
-            if (Time.unscaledTime < _announcerNext) return;
-            _announcerNext = Time.unscaledTime + 6f;   // never back-to-back
-            PlayImported("Announcer/" + clipName);
+            var clip = Imported("Announcer/" + line);
+            if (clip == null || (!important && Time.unscaledTime < _voiceFree)) return false;
+            if (_voice == null) { _voice = gameObject.AddComponent<AudioSource>(); _voice.playOnAwake = false; _voice.spatialBlend = 0f; _voice.priority = 0; }
+            _voice.Stop();
+            _voice.clip = clip;
+            _voice.PlayDelayed(delay);
+            _voiceFree = Time.unscaledTime + delay + clip.length + (important ? 1.5f : 4f);   // a breath between lines
+            if (!FishShooter.Gameplay.JackpotPopup.IsOpen) MusicPlayer.Duck(0.3f, delay + clip.length + 0.2f);
+            return true;
         }
 
         public void PlayCatch(bool isBoss = false)

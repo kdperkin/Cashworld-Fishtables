@@ -88,8 +88,18 @@ namespace FishShooter.Audio
             PlayNext();
         }
 
+        // The music steps back while the announcer speaks or a jackpot plays, then comes back up.
+        private static float _duckTo = 1f, _duckUntil;
+        public static void Duck(float level, float seconds)
+        {
+            _duckTo = Mathf.Clamp01(level);
+            _duckUntil = Time.unscaledTime + seconds;
+        }
+
         private void Update()
         {
+            float want = Volume * (Time.unscaledTime < _duckUntil ? _duckTo : 1f);
+            _src.volume = Mathf.MoveTowards(_src.volume, want, Time.unscaledDeltaTime * 1.2f);
             if (!_loading && !_src.isPlaying) PlayNext();
         }
 

@@ -34,7 +34,7 @@ namespace FishShooter.Gameplay
             long mult = betCents > 0 ? winCents / System.Math.Max(1L, betCents) : 0;
 
             ArcadeFx.Frame(true);
-            FishShooter.Audio.SoundManager.Instance?.PlayAnnouncer();
+            FishShooter.Audio.SoundManager.Instance?.Say(Random.value < 0.5f ? "Winner_2" : "Winner_3", true);
             FishShooter.Audio.SoundManager.Instance?.PlayImported("Treasure/Treasure_Reveal");
 
             // counter badge on screen, under where the boss was

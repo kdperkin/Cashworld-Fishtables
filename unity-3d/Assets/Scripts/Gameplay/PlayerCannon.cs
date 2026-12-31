@@ -166,6 +166,7 @@ namespace FishShooter.Gameplay
         // ---------------- Input ----------------
 
         private FishCreature _bubbleShown;
+        private bool _welcomed;             // the announcer greets the player on the first shot (browsers allow no sound before a tap)
         private FishCreature _tapped;       // the character under the last tap: that shot is at this character
 
         private void HandlePress()
@@ -181,6 +182,7 @@ namespace FishShooter.Gameplay
             _aimPoint = point;
             _hasAim = true;
             _tapped = tapped;
+            if (!_welcomed) { _welcomed = true; SoundManager.Instance?.Say("Welcome"); }
             SnapBarrel(point);
 
             // The gold target (owner's art) where they tapped.
@@ -484,6 +486,7 @@ namespace FishShooter.Gameplay
         public void Select(Weapon w)
         {
             if (!IsUnlocked(w)) return;
+            if (w != weapon && w != Weapon.Cannon) SoundManager.Instance?.Say("Blaster_Upgraded");
             weapon = w;
             if (weapon != Weapon.LockOn) _lockedTarget = null;
             string banner = w == Weapon.Cannon ? "Cannon_Mode" : w == Weapon.FireBlaster ? "Multiplier" : w == Weapon.LockOn ? "Target_Lock" : "Boss_Bonus";
