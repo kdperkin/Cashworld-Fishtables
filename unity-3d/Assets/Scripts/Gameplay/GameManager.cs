@@ -36,7 +36,7 @@ namespace FishShooter.Gameplay
 
         // ---------- Server play ----------
         // Signed in: the server holds the balance and decides every shot. Bets are whole dollars.
-        public static readonly int[] ServerBetLadder = { 100, 200, 300, 500, 1000, 1500, 2000, 3000, 5000, 10000 };
+        public static readonly int[] ServerBetLadder = { 25, 50, 100, 200, 300, 500, 1000, 1500, 2000, 3000, 5000, 10000 };
         public static bool ServerMode => CashWorldServer.Online;
         private long _serverBalanceCents;   // last balance the server reported
         private long _unshownWinCents;      // wins the server paid that the net has not shown yet
@@ -116,11 +116,10 @@ namespace FishShooter.Gameplay
         private void OnEnable() { CashWorldServer.BalanceUpdated += OnServerBalance; }
         private void OnDisable() { CashWorldServer.BalanceUpdated -= OnServerBalance; }
 
-        /// <summary>Server balance from the poll (in dollars). Applied only between shots, so a bet in flight is never overwritten.</summary>
-        private void OnServerBalance(long dollars)
+        /// <summary>Server balance from the poll (in cents). Applied only between shots, so a bet in flight is never overwritten.</summary>
+        private void OnServerBalance(long cents)
         {
             if (!ServerMode) return;
-            long cents = dollars * 100;
             if (_shotsInFlight == 0 && _unshownWinCents == 0 && _queuedCents == 0)
             {
                 coins = cents; _serverBalanceCents = cents;

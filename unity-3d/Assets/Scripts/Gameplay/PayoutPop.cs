@@ -14,9 +14,8 @@ namespace FishShooter.Gameplay
         public static void Show(Vector3 worldPos, long winCents, long betCents, bool boss)
         {
             if (winCents <= 0) return;
-            long points = winCents / 100;
             var amountColor = boss ? new Color(1f, 0.55f, 0.15f) : new Color(1f, 0.85f, 0.3f);
-            Spawn(worldPos + Vector3.up * 0.6f, points.ToString("N0"), amountColor, boss ? 9f : 7f);
+            Spawn(worldPos + Vector3.up * 0.6f, winCents % 100 == 0 ? (winCents / 100).ToString("N0") : (winCents / 100.0).ToString("N2"), amountColor, boss ? 9f : 7f);
 
             if (betCents > 0)
             {

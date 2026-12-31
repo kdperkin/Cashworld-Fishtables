@@ -416,7 +416,7 @@ namespace FishShooter.Gameplay
                 // Target-based catch: tell the server which character this shot is going to.
                 var aimedFish = AimedCreature(target, boss);
                 if (aimedFish != null) { ticket.Target = aimedFish; ticket.TargetId = aimedFish.Def.Id; }
-                CashWorldServer.Instance.Shot(currentBet / 100, ticket.ShotId, boss != null ? boss.Id : null, skill, ticket.TargetId, res =>
+                CashWorldServer.Instance.Shot(currentBet / 100.0, ticket.ShotId, boss != null ? boss.Id : null, skill, ticket.TargetId, res =>
                 {
                     ticket.Apply(res);
                     GameManager.Instance?.OnServerResult(ticket);

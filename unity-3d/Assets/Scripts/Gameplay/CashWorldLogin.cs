@@ -129,8 +129,8 @@ namespace FishShooter.Gameplay
                 if (!ok) { _message = info; return; }
                 _pass = "";
                 _visible = false;
-                GameManager.Instance?.UseServerBalance(CashWorldServer.Instance.Points * 100);
-                Debug.Log($"[CashWorld] Signed in as {info}. Balance {CashWorldServer.Instance.Points} points.");
+                GameManager.Instance?.UseServerBalance(CashWorldServer.Instance.BalanceCents);
+                Debug.Log($"[CashWorld] Signed in as {info}. Balance {GalaxyRaidRules.Money(CashWorldServer.Instance.BalanceCents)}.");
             });
         }
     }

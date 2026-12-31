@@ -45,7 +45,7 @@ namespace FishShooter.Gameplay
             return UnityWebRequest.UnEscapeURL(t);
         }
 
-        /// <summary>Fires with the latest wallet balance in dollars (whole points), every few seconds while signed in.
+        /// <summary>Fires with the latest wallet balance in cents, every few seconds while signed in.
         /// Redeems made on the website show up here, so the in-game balance follows the redeem.</summary>
         public static event Action<long> BalanceUpdated;
 
@@ -71,7 +71,7 @@ namespace FishShooter.Gameplay
             {
                 bool ok = false;
                 yield return StartCoroutine(TokenSignInRoutine(PendingToken, r => ok = r));
-                if (ok) GameManager.Instance?.UseServerBalance(Points * 100);
+                if (ok) GameManager.Instance?.UseServerBalance(BalanceCents);
                 else (FindAnyObjectByType<CashWorldLogin>())?.OpenSignIn();
             }
             StartCoroutine(BalancePoll());
@@ -88,9 +88,9 @@ namespace FishShooter.Gameplay
                 yield return req.SendWebRequest();
                 if (req.result != UnityWebRequest.Result.Success) { Logout(); done?.Invoke(false); yield break; }
                 var me = JsonUtility.FromJson<MeResponse>(req.downloadHandler.text);
-                Points = (me != null && me.balance >= 0) ? (long)me.balance : 0;
+                SetBalance(me != null && me.balance >= 0 ? me.balance : 0);
             }
-            BalanceUpdated?.Invoke(Points);
+            BalanceUpdated?.Invoke(BalanceCents);
             done?.Invoke(true);
         }
 
@@ -126,8 +126,8 @@ namespace FishShooter.Gameplay
                     if (req.result != UnityWebRequest.Result.Success) continue;
                     var me = JsonUtility.FromJson<MeResponse>(req.downloadHandler.text);
                     if (me == null || me.balance < 0) continue;
-                    Points = (long)me.balance;
-                    BalanceUpdated?.Invoke(Points);
+                    SetBalance(me.balance);
+                    BalanceUpdated?.Invoke(BalanceCents);
                 }
             }
         }
@@ -136,14 +136,17 @@ namespace FishShooter.Gameplay
         public void Logout()
         {
             AccessToken = null;
-            Points = 0;
+            SetBalance(0);
         }
 
         [Tooltip("Backend base URL, no trailing slash.")]
         public string baseUrl = "https://cashworld-backend-production.up.railway.app";
 
         public string AccessToken { get; private set; }
-        public long Points { get; private set; }
+        /// <summary>The wallet in whole dollars (for simple checks). BalanceCents has the exact amount.</summary>
+        public long Points => BalanceCents / 100;
+        public long BalanceCents { get; private set; }
+        private void SetBalance(double dollars) => BalanceCents = (long)Math.Round(dollars * 100.0);
         public bool IsLoggedIn => !string.IsNullOrEmpty(AccessToken);
 
         [Serializable] private class LoginWallet { public double points; }
@@ -212,7 +215,7 @@ namespace FishShooter.Gameplay
                     yield break;
                 }
                 AccessToken = res.accessToken;
-                Points = res.wallet != null ? (long)res.wallet.points : 0;
+                SetBalance(res.wallet != null ? res.wallet.points : 0);
                 done?.Invoke(true, res.user != null ? res.user.username : username);
             }
         }
@@ -220,21 +223,21 @@ namespace FishShooter.Gameplay
         [Serializable] private class LoginBody { public string username; public string password; }
 
         /// <summary>Asks the server to decide one shot. The bet is debited and any win credited before the callback runs.</summary>
-        public void Shot(int bet, string shotId, Action<ShotResult> done) => Shot(bet, shotId, null, done);
+        public void Shot(double bet, string shotId, Action<ShotResult> done) => Shot(bet, shotId, null, done);
 
         /// <summary>boss = id of the level boss on screen (or null). It decides which characters can win, not how much a shot returns.</summary>
-        public void Shot(int bet, string shotId, string boss, Action<ShotResult> done) => Shot(bet, shotId, boss, null, done);
+        public void Shot(double bet, string shotId, string boss, Action<ShotResult> done) => Shot(bet, shotId, boss, null, done);
 
         /// <summary>skill = "laser" or "bomb" for a skill volley (costs bet x targets), or null for a plain shot.</summary>
-        public void Shot(int bet, string shotId, string boss, string skill, Action<ShotResult> done) => Shot(bet, shotId, boss, skill, null, done);
+        public void Shot(double bet, string shotId, string boss, string skill, Action<ShotResult> done) => Shot(bet, shotId, boss, skill, null, done);
 
         /// <summary>target = id of the character the player shot (or null). The server rolls the catch against that character.</summary>
-        public void Shot(int bet, string shotId, string boss, string skill, string target, Action<ShotResult> done)
+        public void Shot(double bet, string shotId, string boss, string skill, string target, Action<ShotResult> done)
         {
             StartCoroutine(ShotRoutine(bet, shotId, boss, skill, target, done));
         }
 
-        private IEnumerator ShotRoutine(int bet, string shotId, string boss, string skill, string target, Action<ShotResult> done)
+        private IEnumerator ShotRoutine(double bet, string shotId, string boss, string skill, string target, Action<ShotResult> done)
         {
             if (!IsLoggedIn)
             {
@@ -252,7 +255,7 @@ namespace FishShooter.Gameplay
                 }
                 var res = JsonUtility.FromJson<ShotResult>(req.downloadHandler.text);
                 if (res == null) res = new ShotResult { shotId = shotId, error = "Bad response." };
-                if (res.error == null && res.balance >= 0) Points = (long)res.balance;
+                if (res.error == null && res.balance >= 0) SetBalance(res.balance);
                 if (res.error == null && !res.duplicate && res.payScale > 0) GalaxyRaidRules.ServerPayScale = Mathf.Clamp01((float)res.payScale);
                 done?.Invoke(res);
             }

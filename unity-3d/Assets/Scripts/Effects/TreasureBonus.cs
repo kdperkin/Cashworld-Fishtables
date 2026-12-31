@@ -24,10 +24,13 @@ namespace FishShooter.Gameplay
             go.AddComponent<TreasureBonus>().StartCoroutine(go.GetComponent<TreasureBonus>().Run(worldPos, winCents, betCents));
         }
 
+        /// <summary>Whole dollars as before; cents only when there are any (25 and 50 cent bets).</summary>
+        private static string Dollars(long cents) => cents % 100 == 0 ? (cents / 100).ToString("N0") : (cents / 100.0).ToString("N2");
+
         private IEnumerator Run(Vector3 pos, long winCents, long betCents)
         {
             Running = true;
-            long total = winCents / 100;                    // points
+            long total = winCents;                          // cents
             long mult = betCents > 0 ? winCents / System.Math.Max(1L, betCents) : 0;
 
             ArcadeFx.Frame(true);
@@ -38,15 +41,15 @@ namespace FishShooter.Gameplay
             var counter = MakeCounter(pos, out RectTransform counterRt);
 
             // roll the counter up in steps; each step is one "+amount" pop with a gold burst
-            int steps = (int)Mathf.Clamp(total / 5, 4, 10);
+            int steps = (int)Mathf.Clamp(total / 500, 4, 10);
             long shown = 0;
             for (int i = 1; i <= steps; i++)
             {
                 long next = i == steps ? total : total * i / steps;
                 long add = next - shown;
                 shown = next;
-                if (add > 0) Pop(counterRt, "+" + add.ToString("N0"));
-                counter.text = shown.ToString("N0") + (mult > 0 ? "  x" + mult : "");
+                if (add > 0) Pop(counterRt, "+" + Dollars(add));
+                counter.text = Dollars(shown) + (mult > 0 ? "  x" + mult : "");
 
                 Vector3 jitter = new Vector3(Random.Range(-2f, 2f), Random.Range(-1.2f, 1.6f), 0f);
                 CasinoFx.Burst(pos + jitter, Random.Range(2.5f, 4f), new Color(1f, 0.8f, 0.25f), 0.6f);
@@ -59,7 +62,7 @@ namespace FishShooter.Gameplay
             yield return new WaitForSeconds(0.4f);
             counterRt.parent.gameObject.SetActive(false);   // the banner carries the numbers now, so the counter steps aside
             ArcadeFx.GoldScreenFlash(1f);
-            ArcadeFx.BannerSlam("POSEIDON'S TREASURE", mult > 0 ? "x" + mult : "", total.ToString("N0"), 3f);
+            ArcadeFx.BannerSlam("POSEIDON'S TREASURE", mult > 0 ? "x" + mult : "", Dollars(total), 3f);
             FishShooter.Audio.SoundManager.Instance?.PlayJackpot();
             GalaxyFx.Shake(0.6f, 0.4f);
 
