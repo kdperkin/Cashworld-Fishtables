@@ -311,6 +311,25 @@ namespace FishShooter.Gameplay
             return win;
         }
 
+#if UNITY_EDITOR
+        /// <summary>Editor preview only: shows this character being beaten (sound, blast, coins). Nothing is paid or recorded.</summary>
+        public void PreviewDefeat(float winMultiple)
+        {
+            if (_isDead) return;
+            _isDead = true;
+            Active.Remove(this);
+            if (_tag != null) _tag.gameObject.SetActive(false);
+            CasinoFx.Win(transform.position, winMultiple, IsBoss, VisualSize());
+            ImpactFx.Catch(VisualCenter(), VisualSize(), winMultiple, IsBoss);
+            if (IsBoss) SoundManager.Instance?.PlayBossDefeat(SpeciesName);
+            else SoundManager.Instance?.PlayCharacterDefeat(characterId, Def != null ? (int)Def.Tier : 0);
+            OnDied?.Invoke(this);
+            var mover = GetComponent<FishPathMovement>();
+            if (mover != null) mover.enabled = false;
+            StartCoroutine(CoinBurstRoutine(winMultiple));
+        }
+#endif
+
         // ---------------- Visuals ----------------
 
         private IEnumerator HitFlashRoutine()

@@ -193,7 +193,10 @@ namespace FishShooter.Gameplay
         public static bool RollCapture(CharacterDef d, FishVariant v, int sharedHits, int bet)
         {
             // OddsMultiplier drops toward 0 as the house nears its daily or weekly payout limit
-            float p = Rtp / (CappedExpectedMultiplier(d, v, bet) * Mathf.Max(1, sharedHits)) * PayoutLimits.OddsMultiplier;
+            float ease = PayoutLimits.OddsMultiplier;
+            // small characters (up to 10x) stay beatable whatever the pace says, as on the server
+            if (!d.IsSpecial && !d.PowerUp && !d.IsBoss && d.LowMax <= 10) ease = Mathf.Max(1f, ease);
+            float p = Rtp / (CappedExpectedMultiplier(d, v, bet) * Mathf.Max(1, sharedHits)) * ease;
             return Random.value < p;
         }
 

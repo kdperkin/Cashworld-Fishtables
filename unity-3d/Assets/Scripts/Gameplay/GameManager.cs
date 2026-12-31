@@ -245,7 +245,7 @@ namespace FishShooter.Gameplay
             if (t.DailyCapReached && !_capBannerShown)
             {
                 _capBannerShown = true;
-                RaidBanner.Show("YOU REACHED TODAY'S WINNINGS LIMIT. REDEEM YOUR BALANCE. PLAY RESUMES TOMORROW.", new Color(1f, 0.85f, 0.2f), 6f);
+                RaidBanner.Show("YOU REACHED TODAY'S WINNINGS LIMIT. BIG CHARACTERS PAY AGAIN TOMORROW. SMALL ONES CAN STILL PAY.", new Color(1f, 0.85f, 0.2f), 6f);
             }
         }
 

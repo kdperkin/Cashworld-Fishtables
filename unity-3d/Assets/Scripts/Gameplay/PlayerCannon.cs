@@ -18,7 +18,8 @@ namespace FishShooter.Gameplay
         public enum Weapon { Cannon, FireBlaster, LockOn, StraightLaser }
 
         /// Special blasters the player has unlocked from the SPACE BLASTER charge. The cannon is always there.
-        private static readonly HashSet<Weapon> _unlocked = new HashSet<Weapon>();
+        // The Fire Blaster (the fireball) is available from the start: the features that used to unlock it are off in signed-in play.
+        private static readonly HashSet<Weapon> _unlocked = new HashSet<Weapon> { Weapon.FireBlaster };
         public static bool IsUnlocked(Weapon w) => w == Weapon.Cannon || _unlocked.Contains(w);
         public static void Unlock(Weapon w) { if (w != Weapon.Cannon) _unlocked.Add(w); }
 
@@ -165,6 +166,7 @@ namespace FishShooter.Gameplay
         // ---------------- Input ----------------
 
         private FishCreature _bubbleShown;
+        private FishCreature _tapped;       // the character under the last tap: that shot is at this character
 
         private void HandlePress()
         {
@@ -178,6 +180,7 @@ namespace FishShooter.Gameplay
 
             _aimPoint = point;
             _hasAim = true;
+            _tapped = tapped;
             SnapBarrel(point);
 
             // The gold target (owner's art) where they tapped.
@@ -216,6 +219,7 @@ namespace FishShooter.Gameplay
             {
                 _aimPoint = point;
                 _hasAim = true;
+                _tapped = tapped;
             }
             TryFire(false);
         }
@@ -252,7 +256,10 @@ namespace FishShooter.Gameplay
             {
                 var fish = h.collider.GetComponentInParent<FishCreature>();
                 if (fish == null || fish.IsDead) continue;
-                if (h.distance < best) { best = h.distance; tapped = fish; }
+                // A small character under the finger wins over a big one it is swimming across; among equals, the closest to the tap.
+                float off = Vector3.Cross(ray.direction, fish.transform.position - ray.origin).magnitude;
+                float score = off + (IsBig(fish) ? 1000f : 0f);
+                if (score < best) { best = score; tapped = fish; }
             }
 
             if (tapped != null)
@@ -332,6 +339,29 @@ namespace FishShooter.Gameplay
             }
         }
 
+        /// <summary>Turns a shot into the flying Inferno Meteor: the fireball art leads, with an orange trail.</summary>
+        private static void DressAsFireball(GameObject bullet, float length)
+        {
+            var bolt = bullet.transform.Find("LaserBolt");
+            if (bolt != null) bolt.gameObject.SetActive(false);
+            var ball = bullet.transform.Find("Fireball");
+            if (ball != null) ball.gameObject.SetActive(false);
+            CasinoFx.AttachFireball(bullet, length);
+            var trail = bullet.GetComponent<TrailRenderer>();
+            if (trail == null) return;
+            trail.time = 0.24f;
+            trail.startWidth = 0.7f;
+            trail.sharedMaterial = FireTrail;
+            trail.startColor = new Color(1f, 0.7f, 0.25f, 0.9f);
+            trail.endColor = new Color(1f, 0.2f, 0.05f, 0f);
+        }
+
+        private static Material _fireTrail;
+        private static Material FireTrail
+        {
+            get { if (_fireTrail == null) _fireTrail = GalaxyFx.LineMaterial(new Color(1f, 0.5f, 0.12f)); return _fireTrail; }
+        }
+
         public void FireShot()
         {
             _fireCooldown = 1f / Mathf.Max(0.1f, CurrentRate());
@@ -345,7 +375,12 @@ namespace FishShooter.Gameplay
             GameObject bullet = Instantiate(_projectilePrefab, spawnPos, Quaternion.LookRotation(fireDir.normalized));
             bullet.transform.parent = null;
             bullet.SetActive(true);
-            StyleShot(bullet, weapon);
+            // The fireball (Inferno Meteor): the Fire Blaster, a Bomb, and every shot from the x2 / x3 side cannons.
+            var skills = GameManager.Instance != null ? GameManager.Instance.Skills : null;
+            bool bombArmed = skills != null && skills.Armed.HasValue && skills.Armed.Value == GalaxySkill.Bomb;
+            bool fireball = weapon == Weapon.FireBlaster || bombArmed || GameManager.ShotMultiplier > 1;
+            if (fireball) DressAsFireball(bullet, bombArmed ? 6f : GameManager.ShotMultiplier > 2 ? 5.2f : 4.2f);
+            else StyleShot(bullet, weapon);
             // lightning beam from the barrel to the target, like the reference video
             ImpactFx.Lightning(spawnPos, _lockedTarget != null ? _lockedTarget.transform.position : target);
             MultiplierBlasters.FireAlong(_lockedTarget != null ? _lockedTarget.transform.position : target);
@@ -357,6 +392,7 @@ namespace FishShooter.Gameplay
 
             // The shot's outcome is decided now, before it lands. Aim only affects how it looks.
             proj.HasOutcome = true;
+            proj.Fireball = fireball;
             if (GameManager.ServerMode)
             {
                 // The server decides the shot. The net waits for its answer before it shows a catch.
@@ -382,13 +418,23 @@ namespace FishShooter.Gameplay
                     GameManager.Instance?.OnServerResult(ticket);
                 });
             }
-            else proj.Prize = GalaxyRaidRules.RollShotPrize(currentBet, FishSpawner.ActiveLevelBoss);
+            else
+            {
+                // Signed-out play (the sample scene): same rule as the server, the shot is rolled against the character it was aimed at.
+                proj.LocalTarget = AimedCreature(target, FishSpawner.ActiveLevelBoss);
+                if (proj.LocalTarget == null) proj.Prize = GalaxyRaidRules.RollShotPrize(currentBet, FishSpawner.ActiveLevelBoss);
+            }
 
             var bolt = bullet.transform.Find("LaserBolt");
             if (bolt != null) bolt.GetComponent<FxSprite>()?.SetSizeScale(0.85f + 0.15f * GunPower);
             SoundManager.Instance?.PlayShoot((int)weapon, weapon == Weapon.FireBlaster ? 1.25f : 1f);
             SideBlasters.Instance?.Fire();
             Fired?.Invoke();
+        }
+
+        private static bool IsBig(FishCreature f)
+        {
+            return f.Def != null && (f.Def.IsBoss || f.Def.Tier == CharacterTier.Boss || f.Def.Tier == CharacterTier.Large);
         }
 
         private static bool Shootable(FishCreature f, CharacterDef activeBoss)
@@ -404,13 +450,15 @@ namespace FishShooter.Gameplay
         private FishCreature AimedCreature(Vector3 aimPoint, CharacterDef activeBoss)
         {
             if (_lockedTarget != null && Shootable(_lockedTarget, activeBoss)) return _lockedTarget;
+            if (Shootable(_tapped, activeBoss)) return _tapped;       // the player tapped this one: the shot is at it
             // The character nearest the aim point, wherever it is on screen, so every shot is at something that can fall.
             FishCreature best = null;
             float bestDist = float.MaxValue;
             foreach (var f in FishCreature.Active)
             {
                 if (!Shootable(f, activeBoss) || !GalaxyFx.OnScreen(f.transform.position)) continue;
-                float d = Vector3.Distance(f.transform.position, aimPoint) - f.Radius;   // measured to its edge, so big characters are not penalised
+                float d = Mathf.Max(0f, Vector3.Distance(f.transform.position, aimPoint) - f.Radius);   // distance to its edge
+                if (IsBig(f)) d += 1.5f;                              // a big body behind small ones must not soak up their shots
                 if (d < bestDist) { bestDist = d; best = f; }
             }
             return best;

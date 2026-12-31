@@ -181,10 +181,7 @@ namespace FishShooter.Gameplay
             CasinoText.Apply(g.Badge, on ? "x" + g.Mult + " FIRING" : "x" + g.Mult + " SHOT",
                              CasinoText.Style.Info, on ? new Color(1f, 0.82f, 0.25f) : new Color(0.55f, 0.62f, 0.72f));
 
-            // the chosen cannon lights up; the other sits dark, like a cannon that is not loaded
-            Color tint = on ? Color.white : new Color(0.55f, 0.6f, 0.7f);
-            if (g.BodySr != null) g.BodySr.color = tint;
-            if (g.BarrelSr != null) g.BarrelSr.color = tint;
+            // Both cannons always show in full colour, exactly like the middle one. Only the plate text marks the chosen one.
         }
 
         private void Toggle(int mult)

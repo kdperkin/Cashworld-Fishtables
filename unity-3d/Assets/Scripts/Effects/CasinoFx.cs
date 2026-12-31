@@ -125,6 +125,14 @@ namespace FishShooter.Gameplay
             fx.InitAttached(Kind.Laser, length / Aspect(Kind.Laser), 1.35f, 0f, -length * 0.42f);
         }
 
+        /// <summary>The Inferno Meteor as a cannon shot: same art as the rockets, pointing along the shot's flight.</summary>
+        public static void AttachFireball(GameObject shot, float length = 4.2f)
+        {
+            var v = new GameObject("MeteorBody");
+            v.transform.SetParent(shot.transform, false);
+            v.AddComponent<FxSprite>().InitAttached(Kind.Meteor, length / Aspect(Kind.Meteor), 1.35f, 180f, -length * 0.38f);
+        }
+
         /// <summary>Adds the Inferno Meteor look to a rocket. The fireball leads, the smoke trails.</summary>
         public static void AttachMeteor(GameObject rocket, float length = 4.2f)
         {

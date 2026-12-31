@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace FishShooter.Audio
@@ -188,13 +189,71 @@ namespace FishShooter.Audio
             return h & 0x7fffffff;
         }
 
-        /// <summary>A shot landed on this character. Same soft thud for all, pitched per character.</summary>
+        // Small characters: a made-in-code voice each (a chirp when hit, a longer call when beaten) plus a treasure clip.
+        // base note (Hz), how far the note slides, wobble speed, and the clip that plays with the defeat
+        private struct Voice { public float Note, Slide, Wobble; public string Clip; public Voice(float n, float s, float w, string c) { Note = n; Slide = s; Wobble = w; Clip = c; } }
+        private static readonly Dictionary<string, Voice> Voices = new Dictionary<string, Voice>
+        {
+            { "RocketFish",        new Voice(620f,  1.9f, 0f,  "Treasure/Gold_Coin_Pickup") },    // rising whoosh
+            { "MeteorFish",        new Voice(300f,  0.5f, 9f,  "Treasure/Coin_Pile_Impact") },    // falling rumble
+            { "StarJelly",         new Voice(880f,  1.1f, 14f, "Treasure/Diamond_Pickup") },      // wobbling shimmer
+            { "MoonPuffer",        new Voice(210f,  1.6f, 5f,  "Treasure/Gold_Coin_Drop") },      // puff and pop
+            { "CosmicSeahorse",    new Voice(740f,  1.5f, 22f, "Treasure/Rare_Gem_Discovery") },  // trill
+            { "PurpleStarfish",    new Voice(520f,  0.7f, 0f,  "Treasure/Crystal_Shatter") },     // falling chime
+            { "CometLobster",      new Voice(260f,  1.3f, 30f, "Treasure/Treasure_Unlock") },     // clicking claw
+            { "ConstellationFish", new Voice(990f,  1.3f, 7f,  "Treasure/Treasure_Reveal") },     // high sparkle
+            { "NebulaOctopus",     new Voice(170f,  2.0f, 11f, "Treasure/Gold_Burst") },          // deep bloop
+        };
+        private readonly Dictionary<string, AudioClip> _voiceClips = new Dictionary<string, AudioClip>();
+        private readonly List<AudioSource> _channels = new List<AudioSource>();   // own channels, so one character's pitch never bends another sound
+        private int _channel;
+
+        private AudioClip VoiceClip(string id, bool beaten)
+        {
+            Voice v;
+            if (id == null || !Voices.TryGetValue(id, out v)) return null;
+            string key = id + (beaten ? "_beaten" : "_hit");
+            AudioClip clip;
+            if (_voiceClips.TryGetValue(key, out clip) && clip != null) return clip;
+            float len = beaten ? 0.42f : 0.11f;
+            float slide = beaten ? v.Slide : Mathf.Lerp(1f, v.Slide, 0.35f);
+            float phase = 0f;
+            clip = CreateSynthClip(key, len, (t, d) =>
+            {
+                float k = t / d;
+                float f = v.Note * Mathf.Pow(slide, k) * (1f + (v.Wobble > 0f ? 0.06f * Mathf.Sin(2f * Mathf.PI * v.Wobble * t) : 0f));
+                phase += 2f * Mathf.PI * f / 44100f;
+                float env = Mathf.Min(1f, t / 0.006f) * Mathf.Pow(1f - k, 1.6f);
+                return (Mathf.Sin(phase) * 0.7f + Mathf.Sin(phase * 2f) * 0.2f + Mathf.Sin(phase * 3f) * 0.1f) * env * 0.6f;
+            });
+            _voiceClips[key] = clip;
+            return clip;
+        }
+
+        private void PlayOnChannel(AudioClip clip, float pitch, float volume)
+        {
+            if (clip == null || _sfxSource == null) return;
+            if (_channels.Count < 8)
+            {
+                var made = gameObject.AddComponent<AudioSource>();
+                made.playOnAwake = false;
+                _channels.Add(made);
+                _channel = _channels.Count - 1;
+            }
+            else _channel = (_channel + 1) % _channels.Count;
+            var src = _channels[_channel];
+            src.mute = _sfxSource.mute;
+            src.volume = _sfxSource.volume;
+            src.pitch = pitch;
+            src.PlayOneShot(clip, volume);
+        }
+
+        /// <summary>A shot landed on this character: a soft thud, plus its own chirp if it is a small one.</summary>
         public void PlayCharacterHit(string characterId, bool boss)
         {
-            if (_sfxSource == null) return;
             if (boss) { PlayHit(); return; }
-            _sfxSource.pitch = 0.85f + (VoiceKey(characterId) % 7) * 0.05f;
-            _sfxSource.PlayOneShot(_hitClip, 0.28f);
+            PlayOnChannel(_hitClip, 0.85f + (VoiceKey(characterId) % 7) * 0.05f, 0.22f);
+            PlayOnChannel(VoiceClip(characterId, false), Random.Range(0.97f, 1.03f), 0.45f);
         }
 
         /// <summary>This character was defeated. tier: 0 small, 1 medium, 2 large, 3 boss, 4 special.</summary>
@@ -202,11 +261,17 @@ namespace FishShooter.Audio
         {
             if (Time.unscaledTime < _voiceNext) return;      // several falling at once: one voice, not a pile-up
             _voiceNext = Time.unscaledTime + 0.06f;
+            Voice v;
+            if (characterId != null && Voices.TryGetValue(characterId, out v))
+            {
+                PlayOnChannel(VoiceClip(characterId, true), 1f, 0.8f);
+                PlayOnChannel(Imported(v.Clip), 1f, 0.75f);
+                return;
+            }
             string[] pool = tier <= 0 ? SmallVoices : tier == 1 ? MediumVoices : tier == 4 ? SpecialVoices : LargeVoices;
             int key = VoiceKey(characterId);
             string clip = characterId == "Astronaut" ? "Space/Spaceship_Engine" : pool[key % pool.Length];
-            float pitch = 0.9f + ((key / 7) % 5) * 0.05f;
-            PlayClip(Imported(clip), pitch, 0.7f);
+            PlayOnChannel(Imported(clip), 0.9f + ((key / 7) % 5) * 0.05f, 0.7f);
         }
 
         public void PlayHit()

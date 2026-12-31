@@ -28,6 +28,10 @@ namespace FishShooter.Gameplay
         public CharacterDef Prize;
         /// <summary>Set for a shot the server decides (signed-in play). Overrides Prize.</summary>
         public ShotTicket Ticket;
+        /// <summary>Signed-out play: the character this shot is rolled against when it lands.</summary>
+        public FishCreature LocalTarget;
+        /// <summary>This shot is a fireball: it bursts in flame where it lands.</summary>
+        public bool Fireball;
 
         public void Fire(Vector3 direction, float damage, int betValue, float maxDistance = 999f, Transform target = null)
         {
@@ -98,7 +102,13 @@ namespace FishShooter.Gameplay
         private void ExplodeNet(Vector3 position)
         {
             _hasCollided = true;
+            if (Fireball)
+            {
+                GalaxyFx.FlashBall(position, 1.7f, new Color(1f, 0.5f, 0.12f), 0.28f, 5f);
+                GalaxyFx.Flash(position, 2.4f, new Color(1f, 0.32f, 0.08f), 0.32f, 4f);
+            }
             if (Ticket != null) NetExplosion.SpawnForServerShot(position, netRadius, _betValue, Ticket);
+            else if (LocalTarget != null && !LocalTarget.IsDead) LocalTarget.OnNetHit(_betValue, 1);
             else if (HasOutcome) NetExplosion.SpawnForShot(position, netRadius, _betValue, Prize);
             else NetExplosion.Spawn(position, netRadius, _damage, _betValue);
             Destroy(gameObject);

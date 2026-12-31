@@ -27,6 +27,6 @@ namespace FishShooter.Gameplay
         public static bool SampleHighPace = true;
 
         /// <summary>Catch-chance multiplier used by SampleHighPace (1 = normal odds).</summary>
-        public static float SamplePaceBoost = 1.5f;
+        public static float SamplePaceBoost = 2.5f;
     }
 }
