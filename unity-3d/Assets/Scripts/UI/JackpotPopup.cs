@@ -459,13 +459,13 @@ namespace FishShooter.Gameplay
             if (_t < Defs[_scene].Boom) _t = Defs[_scene].Boom;
             _flash.color = new Color(1f, 0.95f, 0.75f, 1f);
             _shake = 34f;
-            Cue("SlotPack/09_Jackpot_Chime", 1f);
-            Cue("Treasure/Gold_Burst", 1f);
-            Cue("SlotPack/Big_Win", 0.7f);
-            Loop(_coinLoop, "SlotPack/08_Coin_Shower", 0.75f);
+            Cue("SlotPack/09_Jackpot_Chime", 0.5f);          // the effects sit under the announcer
+            Cue("Treasure/Gold_Burst", 0.55f);
+            Cue("SlotPack/Big_Win", 0.3f);
+            Loop(_coinLoop, "SlotPack/08_Coin_Shower", 0.4f);
             _reelLoop.volume = 0.3f;
             for (int i = 0; i < 26; i++) Launch(i % 2 == 0, new Vector3(Random.Range(-1f, 1f), -0.5f, 0.6f), new Vector3(Random.Range(-6f, 6f), Random.Range(3f, 9f), Random.Range(-3.5f, 1f)));
-            Say(TitleLine(_titleText));
+            Say(TitleLine(_titleText), 0.4f);
         }
 
         private static string TitleLine(string t) =>
@@ -497,8 +497,8 @@ namespace FishShooter.Gameplay
                 p.Age = 0f;
             }
             _shake = Mathf.Max(_shake, _scene == 1 ? 18f : 9f);
-            Cue(_thrown % 2 == 0 ? "SlotPack/07_Coins_Into_Metal_Tray" : "Treasure/Coin_Pile_Impact", 0.7f, 1f + _thrown * 0.03f);
-            Cue("Synth/Multiplier_Ding", 0.6f, 0.85f + _thrown * 0.12f);   // climbs in pitch with the amount
+            Cue(_thrown % 2 == 0 ? "SlotPack/07_Coins_Into_Metal_Tray" : "Treasure/Coin_Pile_Impact", 0.45f, 1f + _thrown * 0.03f);
+            Cue("Synth/Multiplier_Ding", 0.3f, 0.85f + _thrown * 0.12f);   // climbs in pitch with the amount
         }
 
         /// <summary>The full amount slams home.</summary>
@@ -511,9 +511,9 @@ namespace FishShooter.Gameplay
             _slam = 1f; _shake = 40f; _throwPunch = 1f;
             _flash.color = new Color(1f, 0.86f, 0.35f, 0.95f);
             for (int i = 0; i < 44; i++) Launch(i % 2 == 0, new Vector3(Random.Range(-2.5f, 2.5f), -2.6f, 0.5f), new Vector3(Random.Range(-4f, 4f), Random.Range(6f, 12f), Random.Range(-4.5f, 0.5f)));
-            Cue("SlotPack/11_Arcade_Win_Jingle", 1f);
-            Cue("Synth/Bonus_Fanfare", 0.7f);
-            Say("Winner_" + (_scene + 1));
+            Cue("SlotPack/11_Arcade_Win_Jingle", 0.5f);
+            Cue("Synth/Bonus_Fanfare", 0.3f);
+            Say("Winner_" + (_scene + 1), 0.7f);
         }
 
         // -------------------------------------------------------------------- per frame
@@ -866,12 +866,12 @@ namespace FishShooter.Gameplay
             s.clip = c; s.volume = volume; s.Play();
         }
 
-        private void Say(string line)
+        private void Say(string line, float delay)
         {
 #if UNITY_EDITOR
-            Cues.Add(_t.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + "|Announcer/" + line + "|1.00");
+            Cues.Add((_t + delay).ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + "|Announcer/" + line + "|1.00");
 #endif
-            SoundManager.Instance?.Say(line, true);
+            SoundManager.Instance?.Say(line, true, delay);
         }
 
         // ==================================================================== parts
