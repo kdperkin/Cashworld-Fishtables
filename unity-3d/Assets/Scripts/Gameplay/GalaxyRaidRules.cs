@@ -192,9 +192,32 @@ namespace FishShooter.Gameplay
         /// <summary>Catch roll for one character. sharedHits = how many characters the same net touched. bet is in cents.</summary>
         public static bool RollCapture(CharacterDef d, FishVariant v, int sharedHits, int bet)
         {
-            // OddsMultiplier drops toward 0 as the house nears its daily or weekly payout limit
-            float p = Rtp / (CappedExpectedMultiplier(d, v, bet) * Mathf.Max(1, sharedHits)) * PayoutLimits.OddsMultiplier;
+            // Every character stays beatable whatever the pace says, as on the server: the pace lowers what big ones pay (PayShare).
+            float ease = Mathf.Max(1f, PayoutLimits.OddsMultiplier);
+            float p = Mathf.Max(BigMinChance, Rtp / CappedExpectedMultiplier(d, v, bet)) / Mathf.Max(1, sharedHits) * ease;
             return Random.value < p;
+        }
+
+        /// <summary>Bosses fall at least 1 shot in 50. What a rarer one gains in chance it gives up in prize. Same as the server (rules.js aimedCatch).</summary>
+        public const float BigMinChance = 0.02f;
+        /// <summary>The least a big character pays, as a share of its full prize (limits.js PAY.floor).</summary>
+        public const float BigPayFloor = 0.6f;
+
+        /// <summary>Set by the server: the share of their full prize big characters pay right now (the pace).</summary>
+        public static float ServerPayScale = 1f;
+
+        /// <summary>Same test as the server's isSmall: these always pay their full prize.</summary>
+        public static bool IsSmall(CharacterDef d) => d != null && !d.IsSpecial && !d.PowerUp && !d.IsLevelBoss && d.LowMax <= 10;
+
+        /// <summary>The share of its listed prize this character pays right now.</summary>
+        public static float PayShare(CharacterDef d, FishVariant v, int bet)
+        {
+            if (d == null) return 1f;
+            bool online = CashWorldServer.Online;
+            float rtp = online ? 0.97f : Rtp;
+            float share = Mathf.Min(1f, rtp / CappedExpectedMultiplier(d, v, bet) / BigMinChance);
+            if (IsSmall(d)) return share;
+            return share * (online ? ServerPayScale : Mathf.Clamp(PayoutLimits.OddsMultiplier, BigPayFloor, 1f));
         }
 
         // ---------- Per-shot outcome ----------

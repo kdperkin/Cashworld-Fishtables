@@ -276,11 +276,15 @@ namespace FishShooter.Gameplay
 
         // ---------------- Firing ----------------
 
+        /// <summary>Most paid shots a second, whatever the weapon, so a player's money lasts. Signed-out play is not slowed.</summary>
+        public const float PaidShotsPerSecond = 2f;
+
         private float CurrentRate()
         {
             // the fire blaster shoots twice as fast; the straight laser fires while held
             float rate = weapon == Weapon.StraightLaser ? laserRate : weapon == Weapon.FireBlaster ? cannonRate * 2f : weapon == Weapon.LockOn ? lockOnRate : cannonRate;
-            return rate * BonusModes.FireRateBoost;
+            rate *= BonusModes.FireRateBoost;
+            return GameManager.ServerMode ? Mathf.Min(rate, PaidShotsPerSecond) : rate;
         }
 
         /// <param name="fromTap">true for a fresh tap: a tap during cooldown is kept briefly, not dropped.</param>
