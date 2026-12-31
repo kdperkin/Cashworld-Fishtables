@@ -118,7 +118,7 @@ namespace FishShooter.Gameplay
             _canvasGo.transform.SetParent(transform, false);
             var canvas = _canvasGo.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 955;   // above the game and banners, below the add-funds panel
+            canvas.sortingOrder = 970;   // above everything, the add-funds button included
             var scaler = _canvasGo.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
@@ -334,7 +334,7 @@ namespace FishShooter.Gameplay
             if (_rt == null || _rt.width != w || _rt.height != h)
             {
                 if (_rt != null) { _cam.targetTexture = null; _rt.Release(); Destroy(_rt); }
-                _rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { name = "JackpotScene", antiAliasing = 2 };
+                _rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { name = "JackpotScene", antiAliasing = 1 };   // 1: the web build draws with one sample, and 2 breaks every frame there
             }
             _cam.targetTexture = _rt; _film.texture = _rt;
             // on a tall phone the camera steps back so the star still fits across
