@@ -108,7 +108,7 @@ namespace FishShooter.Gameplay
             }
             if (!CashWorldServer.Online) { _onlineFor = 0f; return; }
             _onlineFor += Time.unscaledDeltaTime;
-            if (_onlineFor < 4f) return;            // give the balance time to load after sign-in
+            if (_onlineFor < 4f || !CashWorldServer.Instance.BalanceKnown) return;   // wait for the real balance after sign-in
             long points = CashWorldServer.Instance.BalanceCents;
             if (points <= 0) OutOfFunds();          // balance hit zero
             else if (_autoShown && !IsOpen) _autoShown = false;   // money is back: it may pop up again next time

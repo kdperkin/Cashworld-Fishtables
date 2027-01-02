@@ -137,6 +137,7 @@ namespace FishShooter.Gameplay
         {
             AccessToken = null;
             SetBalance(0);
+            BalanceKnown = false;
         }
 
         [Tooltip("Backend base URL, no trailing slash.")]
@@ -146,7 +147,9 @@ namespace FishShooter.Gameplay
         /// <summary>The wallet in whole dollars (for simple checks). BalanceCents has the exact amount.</summary>
         public long Points => BalanceCents / 100;
         public long BalanceCents { get; private set; }
-        private void SetBalance(double dollars) => BalanceCents = (long)Math.Round(dollars * 100.0);
+        /// <summary>True once the server has told us the real balance. Until then a 0 means "not loaded yet", not "no money".</summary>
+        public bool BalanceKnown { get; private set; }
+        private void SetBalance(double dollars) { BalanceCents = (long)Math.Round(dollars * 100.0); BalanceKnown = true; }
         public bool IsLoggedIn => !string.IsNullOrEmpty(AccessToken);
 
         [Serializable] private class LoginWallet { public double points; }
